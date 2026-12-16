@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090e">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/lucid-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LUCID">
+<title>LUCID: THE HOLLOW</title>
+<style>
+:root{--bg:#09090e;--panel:rgba(15,16,24,.94);--panel2:rgba(23,24,34,.96);--line:rgba(202,204,255,.15);--text:#f2f1f8;--muted:#a3a5b8;--acid:#b6ff62;--violet:#a88cff;--red:#ff596e;--gold:#ffcf70;font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text)}body{letter-spacing:.01em}canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;touch-action:none}
+button,input{font:inherit}button{border:1px solid var(--line);border-radius:11px;background:#20212d;color:var(--text);padding:11px 15px;cursor:pointer;transition:transform .12s,border-color .12s,background .12s}button:hover{border-color:rgba(182,255,98,.65);transform:translateY(-1px)}button:disabled{opacity:.42;cursor:not-allowed;transform:none}.primary{background:var(--acid);border-color:var(--acid);color:#10130b;font-weight:850}.danger{background:#421c29;border-color:#7c2d43}.ghost{background:transparent}.tiny{font-size:12px;padding:7px 10px}.wide{width:100%}input{width:100%;border:1px solid var(--line);background:#090a10;color:var(--text);padding:12px 13px;border-radius:10px;outline:none}input:focus{border-color:var(--acid)}
+#app{position:fixed;inset:0;z-index:2;pointer-events:none}#landing,#board,#profilePanel,#adminPanel,#resultPanel{pointer-events:auto}.screen{position:absolute;inset:0;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 40%,rgba(54,48,83,.26),rgba(4,4,8,.82) 75%);backdrop-filter:blur(3px)}.hidden{display:none!important}.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 80px rgba(0,0,0,.5);backdrop-filter:blur(18px)}
+.landing-card{width:min(920px,100%);padding:clamp(22px,4vw,48px);display:grid;grid-template-columns:1.12fr .88fr;gap:32px;position:relative;overflow:hidden}.landing-card:before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(168,140,255,.17),transparent 68%);right:-150px;top:-210px;pointer-events:none}.eyebrow{font-size:11px;letter-spacing:.27em;text-transform:uppercase;color:var(--acid);font-weight:800}.brand{font-size:clamp(36px,7vw,72px);line-height:.92;letter-spacing:-.065em;font-weight:950;margin:13px 0 17px}.brand span{color:var(--acid)}.tagline{color:#c3c4d2;max-width:390px;font-size:16px}.landing-actions{display:grid;gap:11px;align-content:center;position:relative}.form-label{font-size:11px;text-transform:uppercase;letter-spacing:.15em;color:var(--muted);font-weight:800;margin:3px 0 6px}.row{display:flex;gap:9px;align-items:center}.landing-foot{color:var(--muted);font-size:12px;margin-top:22px}.conn{display:inline-flex;gap:7px;align-items:center;font-size:12px;color:var(--muted);margin-top:16px}.dot{width:8px;height:8px;border-radius:50%;background:#ff6578;box-shadow:0 0 13px currentColor}.dot.online{background:var(--acid)}
+#board{position:absolute;inset:16px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.7fr);gap:14px;max-width:1350px;margin:auto;max-height:calc(100% - 32px);overflow:auto;padding:17px;background:rgba(8,9,14,.91);border:1px solid rgba(198,199,255,.16);border-radius:18px;box-shadow:0 24px 90px #000b;backdrop-filter:blur(18px)}.board-main,.board-side{min-width:0}.board-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:15px}.board-title{font-size:22px;font-weight:900;letter-spacing:-.04em}.room-code{font-size:20px;font-weight:950;letter-spacing:.2em;color:var(--acid)}.muted{color:var(--muted)}.section-title{font-size:12px;text-transform:uppercase;letter-spacing:.17em;font-weight:850;color:#c6c7d7;margin:17px 0 9px}.mode-categories{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.category{min-height:88px;text-align:left;padding:12px;background:linear-gradient(145deg,#222333,#14151f);position:relative}.category strong{display:block;font-size:14px}.category small{display:block;color:var(--muted);font-size:11px;margin-top:5px}.category.selected{border-color:var(--acid);box-shadow:inset 0 0 0 1px var(--acid),0 0 20px rgba(182,255,98,.08)}.submodes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.submode{font-size:12px;padding:8px 11px}.submode.selected{background:#b6ff62;color:#11150b;border-color:#b6ff62;font-weight:850}.maps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.map-card{height:78px;text-align:left;padding:9px;border-radius:10px;position:relative;overflow:hidden;background:linear-gradient(145deg,var(--map-color),#11131e 85%)}.map-card span{position:relative;z-index:1;font-size:11px;font-weight:850;text-shadow:0 2px 6px #000}.map-card.selected{outline:2px solid var(--acid);outline-offset:1px}.map-card:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#07070cbd,transparent)}.board-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}.board-side{display:flex;flex-direction:column;gap:12px}.side-box{padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.025)}.side-head{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:850;margin-bottom:10px}.roster{display:grid;gap:8px}.person{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}.person-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.host-tag{font-size:9px;color:var(--acid);letter-spacing:.1em}.ready-tag{color:var(--acid);font-size:10px}.vote-line{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:4px 0}.progress-num{font-size:25px;font-weight:900;letter-spacing:-.04em}.progress-track{height:7px;background:#2c2d3b;border-radius:20px;overflow:hidden;margin:7px 0}.progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--acid));border-radius:20px}.quest-mini{font-size:11px;color:#c8c9d6;display:flex;justify-content:space-between;padding:4px 0}.board-note{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.5}
+#hud{position:absolute;left:16px;top:15px;display:flex;gap:8px;align-items:flex-start;pointer-events:none}.hud-chip{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(10,11,17,.83);backdrop-filter:blur(12px);font-size:12px;box-shadow:0 5px 25px #0005}.hud-chip strong{color:var(--acid)}#objective{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:10px 15px;border:1px solid var(--line);background:rgba(10,11,17,.85);border-radius:12px;text-align:center;min-width:220px;max-width:min(500px,80vw);font-size:12px;pointer-events:none}#objective b{color:var(--acid)}#help{position:absolute;left:16px;bottom:15px;padding:9px 12px;background:#090a10c9;border:1px solid var(--line);border-radius:10px;color:#c1c2d0;font-size:11px;pointer-events:none}#topActions{position:absolute;right:15px;top:15px;display:flex;gap:7px;pointer-events:auto}#topActions button{font-size:11px;padding:8px 10px;background:rgba(12,13,20,.88)}
+#toast{position:absolute;left:50%;bottom:72px;transform:translate(-50%,10px);padding:11px 16px;border:1px solid rgba(182,255,98,.35);background:rgba(10,12,14,.94);border-radius:12px;opacity:0;transition:.2s;pointer-events:none;max-width:min(90vw,540px);text-align:center;font-size:13px;z-index:10}#toast.show{opacity:1;transform:translate(-50%,0)}
+#profilePanel,#adminPanel,#resultPanel{position:absolute;inset:0;display:grid;place-items:center;background:rgba(3,4,8,.78);backdrop-filter:blur(7px);padding:16px}.modal{width:min(680px,100%);max-height:90vh;overflow:auto;padding:20px}.modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.modal-title{font-size:21px;font-weight:900}.monster-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.monster-card{padding:11px;border:1px solid var(--line);border-radius:10px;background:#171822;display:flex;justify-content:space-between;gap:10px;align-items:center}.monster-card.locked{opacity:.53}.monster-card.selected{border-color:var(--acid)}.monster-card strong{font-size:12px}.monster-card small{display:block;color:var(--muted);font-size:10px}.quest-row{padding:10px 0;border-bottom:1px solid var(--line);font-size:12px;display:flex;justify-content:space-between;gap:10px}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.admin-room{border:1px solid var(--line);border-radius:9px;padding:9px;margin:6px 0;font-size:11px}.result-card{text-align:center;width:min(500px,100%);padding:28px}.result-card h2{font-size:32px;margin:7px 0}.result-card p{color:#c3c4d2}.keycap{font-family:ui-monospace,monospace;font-size:10px;border:1px solid #67697a;border-radius:4px;padding:1px 5px;color:#fff}
+@media(max-width:850px){.landing-card{grid-template-columns:1fr;gap:20px}.landing-card .tagline{max-width:600px}.landing-actions{grid-template-columns:1fr 1fr}.landing-actions .form-label,.landing-actions #playerName,.landing-actions #roomCode,.landing-actions #createBtn,.landing-actions #joinBtn{grid-column:span 2}.landing-actions .row{grid-column:span 2}.landing-actions .form-label{margin-bottom:-6px}#board{grid-template-columns:1fr;inset:7px;max-height:calc(100% - 14px);padding:12px}.board-side{display:grid;grid-template-columns:1fr 1fr}.maps{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:560px){.screen{padding:10px}.landing-card{padding:22px}.brand{font-size:43px}.mode-categories{grid-template-columns:1fr}.category{min-height:62px}.maps{grid-template-columns:repeat(2,1fr)}.map-card{height:62px}.board-side{grid-template-columns:1fr 1fr}.board-title{font-size:19px}.room-code{font-size:17px}#hud{left:8px;top:8px}.hud-chip{padding:7px 9px;font-size:10px}#objective{top:58px}#help{left:8px;bottom:8px;max-width:70vw}#topActions{right:7px;top:7px}.monster-grid{grid-template-columns:1fr}.admin-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="landing" class="screen">
+    <div class="panel landing-card">
+      <div>
+        <div class="eyebrow">A multiplayer nightmare playground</div>
+        <div class="brand">LUCID<span>:</span><br>THE HOLLOW</div>
+        <p class="tagline">Three ways to play. Ten places to get lost. One rule: don't trust the dark.</p>
+        <div class="landing-foot">Be the Monster · Sandbox · WWE / Fight<br>Room-code multiplayer · Player-only matches · Persistent levels</div>
+        <div class="conn"><span id="connDot" class="dot"></span><span id="connText">Connecting to game server…</span></div>
+      </div>
+      <div class="landing-actions">
+        <div class="form-label">Your player name</div>
+        <input id="playerName" maxlength="18" placeholder="Enter a name" autocomplete="nickname">
+        <button id="createBtn" class="primary wide">CREATE A ROOM</button>
+        <div class="form-label">Join your friends</div>
+        <input id="roomCode" maxlength="6" placeholder="6-DIGIT ROOM CODE" style="text-transform:uppercase;letter-spacing:.2em;text-align:center">
+        <button id="joinBtn" class="wide">JOIN ROOM</button>
+        <div class="row"><button id="profileBtn" class="ghost" style="flex:1">LEVEL & MONSTERS</button><button id="adminOpen" class="ghost" style="flex:1">GLOBAL ADMIN</button></div>
+        <div class="muted" style="font-size:11px">Create a room, share the code, then vote together on the big board.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="board" class="hidden">
+    <div class="board-main">
+      <div class="board-top"><div><div class="eyebrow">THE MATCH VOTING BOARD</div><div class="board-title">Choose the nightmare.</div><div class="muted" style="font-size:11px">Everyone votes. The most popular mode and map win when the host starts.</div></div><div style="text-align:right"><div class="muted" style="font-size:10px">ROOM CODE</div><div id="boardCode" class="room-code">------</div><button id="copyCode" class="tiny ghost">COPY CODE</button></div></div>
+      <div class="section-title">1 · Pick your game mode</div>
+      <div id="categoryChoices" class="mode-categories"></div>
+      <div id="submodeChoices" class="submodes"></div>
+      <div class="section-title">2 · Pick the map</div>
+      <div id="mapChoices" class="maps"></div>
+      <div class="board-actions"><button id="readyBtn">I'M READY</button><button id="startBtn" class="primary" disabled>START MATCH · HOST</button><button id="leaveBtn" class="ghost">LEAVE ROOM</button><button id="boardProfileBtn" class="ghost">PROGRESS</button><button id="boardAdminBtn" class="ghost">ADMIN</button></div>
+      <div id="boardStatus" class="board-note">Waiting for players. Share the room code with your friends.</div>
+    </div>
+    <aside class="board-side">
+      <div class="side-box"><div class="side-head">Players in this room</div><div id="roster" class="roster"></div><div class="board-note">Up to 12 players. No AI bots — every opponent is a real person.</div></div>
+      <div class="side-box"><div class="side-head">Current vote tally</div><div id="voteTally"></div></div>
+      <div class="side-box"><div class="side-head">Your progression</div><div class="progress-num">LVL <span id="boardLevel">1</span></div><div class="progress-track"><div id="boardXpFill" class="progress-fill"></div></div><div id="boardXpText" class="muted" style="font-size:10px">0 / 100 XP</div><div id="questMini"></div></div>
+      <div class="side-box"><div class="side-head">Quick guide</div><div class="board-note" style="margin:0">Desktop: WASD move · Drag mouse look · Space jump<br>VR: swing your arms and push off floors, walls and props · Right stick snap-turn<br>E interact / mine · F attack / shoot · G special move<br>Monster modes: survive or hunt. Sandbox: explore and mine. Fight: beat the other player.</div></div>
+    </aside>
+  </section>
+
+  <div id="hud" class="hidden"><div class="hud-chip"><strong id="hudMode">LUCID</strong><br><span id="hudMap">The Overgrown</span></div><div class="hud-chip"><span id="hudTimer">LOBBY</span><br><span id="hudRole">Waiting</span></div><div class="hud-chip">LVL <strong id="hudLevel">1</strong><br><span id="hudXp">0 XP</span></div></div>
+  <div id="objective" class="hidden">Choose a mode on the board.</div>
+  <div id="topActions" class="hidden"><button id="vrButton">ENTER VR</button><button id="openBoardBtn">VOTING BOARD</button><button id="hudProfileBtn">PROFILE</button><button id="hudAdminBtn">ADMIN</button></div>
+  <div id="help" class="hidden">Desktop: WASD · Mouse drag · Space jump  |  VR: swing arms + push off surfaces · Right stick turn  |  E interact · F attack</div>
+  <div id="toast"></div>
+
+  <section id="profilePanel" class="hidden"><div class="panel modal"><div class="modal-head"><div><div class="eyebrow">YOUR NIGHTMARE FILE</div><div class="modal-title">Progress & monster collection</div></div><button class="tiny ghost" data-close="profilePanel">CLOSE</button></div><div class="progress-num">LEVEL <span id="profileLevel">1</span></div><div class="progress-track"><div id="profileXpFill" class="progress-fill"></div></div><div id="profileXpText" class="muted" style="font-size:11px"></div><div class="section-title">Daily quests</div><div id="questList"></div><div class="section-title">Monster collection · one unlock every 10 levels</div><div id="monsterList" class="monster-grid"></div><div class="board-note">Your XP, quests, ores and selected monster are saved on this device. Monster unlocks are at levels 10, 20, 30 … 100.</div></div></section>
+
+  <section id="adminPanel" class="hidden"><div class="panel modal"><div class="modal-head"><div><div class="eyebrow">RESTRICTED ACCESS</div><div class="modal-title">Global Admin</div></div><button class="tiny ghost" data-close="adminPanel">CLOSE</button></div><div id="adminLoginView"><p class="muted" style="font-size:12px">This key is checked by the game server. Do not put it in the HTML file.</p><div class="form-label">Server admin key</div><input id="adminKey" type="password" placeholder="Enter ADMIN_KEY"><button id="adminLoginBtn" class="primary wide" style="margin-top:9px">AUTHENTICATE</button></div><div id="adminControls" class="hidden"><div class="muted" style="font-size:12px;margin-bottom:12px">Global controls affect every live room managed by this game server.</div><div class="admin-grid"><button id="refreshRooms">REFRESH ROOM LIST</button><button id="endAll" class="danger">END ALL ACTIVE MATCHES</button><button id="resetAll">RETURN ALL ROOMS TO LOBBIES</button><button id="pauseAll">PAUSE ALL ROOMS</button><button id="resumeAll">RESUME ALL ROOMS</button><button id="closeAll" class="danger">CLOSE ALL ROOMS</button></div><div class="section-title">Global announcement</div><div class="row"><input id="announcement" maxlength="180" placeholder="Message for every live room"><button id="sendAnnouncement" class="primary">SEND</button></div><div class="section-title">Set every room's map</div><div class="row"><select id="globalMap" style="flex:1;background:#090a10;color:white;padding:11px;border:1px solid var(--line);border-radius:10px"></select><button id="setGlobalMap">APPLY</button></div><div class="section-title">Set every room's mode</div><div class="row"><select id="globalMode" style="flex:1;background:#090a10;color:white;padding:11px;border:1px solid var(--line);border-radius:10px"></select><button id="setGlobalMode">APPLY</button></div><div class="section-title">Live rooms · <span id="adminRoomCount">0</span></div><div id="adminRoomsList"></div><div class="board-note">This build runs multiple rooms on one central Node server. For multiple separate server machines, a shared database / pub-sub layer is still needed.</div></div><div id="adminMessage" class="board-note"></div></div></section>
+
+  <section id="resultPanel" class="hidden"><div class="panel result-card"><div class="eyebrow">ROUND COMPLETE</div><h2 id="resultTitle">THE HOLLOW WINS</h2><p id="resultText">The dark has settled.</p><div class="row" style="justify-content:center;flex-wrap:wrap;margin-top:18px"><button id="resultBoard" class="primary">BACK TO VOTING BOARD</button><button id="resultLeave" class="ghost">LEAVE ROOM</button></div></div></section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const MODES = [
+  {id:'hide_seek',name:'Hide & Seek',group:'monster',desc:'Hide while the monster searches.'},
+  {id:'hunt',name:'Hunt',group:'monster',desc:'One monster. Everyone else runs.'},
+  {id:'bounty',name:'Bounty',group:'monster',desc:'Protect the marked target.'},
+  {id:'lights_out',name:'Lights Out',group:'monster',desc:'Hide in darkness. One player has a gun.'},
+  {id:'sandbox',name:'Sandbox',group:'sandbox',desc:'Explore, mine crystals and complete quests.'},
+  {id:'ufc',name:'UFC',group:'fight',desc:'Fast, competitive one-on-one style fighting.'},
+  {id:'wwe',name:'WWE',group:'fight',desc:'Big hits, grapples and finishers.'}
+];
+const MAPS = [
+  {name:'Overgrown',label:'The Overgrown',color:'#385b3d',floor:0x263e2d,sky:0x121d19,obstacle:0x506849},
+  {name:'Ash Quarry',label:'Ash Quarry',color:'#75534a',floor:0x39302e,sky:0x211819,obstacle:0x806253},
+  {name:'Frostline',label:'Frostline',color:'#456779',floor:0x52636c,sky:0x17232f,obstacle:0x879baa},
+  {name:'Blacksite 09',label:'Blacksite 09',color:'#454957',floor:0x282c35,sky:0x10121a,obstacle:0x646a79},
+  {name:'Dune Burial',label:'Dune Burial',color:'#88704a',floor:0x706044,sky:0x292219,obstacle:0x9a8054},
+  {name:'Cinderworks',label:'Cinderworks',color:'#743a35',floor:0x372323,sky:0x1e0e12,obstacle:0x733e35},
+  {name:'Drowned Ward',label:'Drowned Ward',color:'#315b61',floor:0x243b40,sky:0x101e26,obstacle:0x496a6d},
+  {name:'Hollow Carnival',label:'Hollow Carnival',color:'#774b79',floor:0x322238,sky:0x1c1225,obstacle:0x77537e},
+  {name:'Moon Vault',label:'Moon Vault',color:'#51516e',floor:0x292a3c,sky:0x0d1020,obstacle:0x777a9b},
+  {name:'Cathedral Ruins',label:'Cathedral Ruins',color:'#706c59',floor:0x393a34,sky:0x171a1a,obstacle:0x777866}
+];
+const MONSTERS = [
+  {name:'The Hollow',look:'A faceless stalker',color:0x777d86,level:10},
+  {name:'Grinrot',look:'A wide, broken smile',color:0x9b493e,level:20},
+  {name:'Mire Mother',look:'A swamp-born crawler',color:0x496e54,level:30},
+  {name:'The Warden',look:'A heavy iron brute',color:0x66707b,level:40},
+  {name:'Pale Signal',look:'A static-warped figure',color:0xb8c3d0,level:50},
+  {name:'Cinderjaw',look:'A furnace with teeth',color:0x9a4930,level:60},
+  {name:'Velvet Maw',look:'A carnival nightmare',color:0x80507f,level:70},
+  {name:'The Drowned',look:'Something from below',color:0x3b777c,level:80},
+  {name:'Null Angel',look:'A winged shadow',color:0x7770a8,level:90},
+  {name:'Lucid Zero',look:'The thing behind the dream',color:0xb6ff62,level:100}
+];
+const MINE_POSITIONS = [
+  {id:0,x:-22,z:-16},{id:1,x:18,z:-20},{id:2,x:-5,z:24},{id:3,x:27,z:13},
+  {id:4,x:-31,z:12},{id:5,x:7,z:-35},{id:6,x:-12,z:3},{id:7,x:34,z:-4}
+];
+const CATEGORY = {hide_seek:'monster',hunt:'monster',bounty:'monster',lights_out:'monster',sandbox:'sandbox',ufc:'fight',wwe:'fight'};
+const CATEGORY_LABEL = {monster:'Be the Monster',sandbox:'Sandbox',fight:'WWE / Fight'};
+
+// Local progression: XP is persistent on this device.
+const todayKey = new Date().toISOString().slice(0,10);
+function freshProfile(){return {totalXP:0,ores:0,selectedMonster:-1,questDay:todayKey,quests:{rounds:0,mines:0,categories:[]},claimed:{rounds:false,mines:false,categories:false}}}
+let profile;
+try { profile = {...freshProfile(), ...JSON.parse(localStorage.getItem('lucid_profile') || '{}')}; } catch { profile = freshProfile(); }
+if(profile.questDay !== todayKey){profile.questDay=todayKey;profile.quests={rounds:0,mines:0,categories:[]};profile.claimed={rounds:false,mines:false,categories:false};}
+function levelData(total=profile.totalXP){let level=1,remaining=Math.max(0,total);while(level<1000){const need=100+(level-1)*25;if(remaining<need)return {level,into:remaining,need};remaining-=need;level++;}return {level,into:0,need:100};}
+function saveProfile(){localStorage.setItem('lucid_profile',JSON.stringify(profile));renderProfileBits();}
+function awardXP(amount,reason=''){const before=levelData().level;profile.totalXP+=amount;const after=levelData().level;saveProfile();if(after>before){for(let lvl=before+1;lvl<=after;lvl++)if(lvl%10===0)toast(`LEVEL ${lvl}! Unlocked ${MONSTERS[lvl/10-1].name}.`);else toast(`Level up! You reached level ${lvl}.`);}else if(reason)toast(`${reason} · +${amount} XP`);}
+function updateQuest(key,amount=1){profile.quests[key]=(profile.quests[key]||0)+amount;const goals={rounds:1,mines:3,categories:2},rewards={rounds:60,mines:60,categories:80};if(!profile.claimed[key]&&profile.quests[key]>=goals[key]){profile.claimed[key]=true;awardXP(rewards[key],`Quest complete: ${key==='rounds'?'Play a round':key==='mines'?'Mine 3 crystals':'Try 2 categories'}`);}saveProfile();}
+function updateCategoryQuest(mode){const c=CATEGORY[mode];if(c&&!profile.quests.categories.includes(c)){profile.quests.categories.push(c);if(!profile.claimed.categories&&profile.quests.categories.length>=2){profile.claimed.categories=true;awardXP(80,'Quest complete: Try 2 game categories');}saveProfile();}}
+function unlockedMonster(i){return levelData().level>=MONSTERS[i].level;}
+
+// Multiplayer connection. The Node server is the room authority; every room is bot-free.
+let socket=null,connected=false,myId=null,isHost=false,room=null,roomCode='',myRole='survivor',currentMode='hide_seek',currentMap='Overgrown',inGame=false,ready=false,ammo=0,localOres=0,freezeControls=false;
+let selectedVoteMode='hide_seek',selectedVoteMap='Overgrown',remotePlayers=new Map(),toastTimer=null,lastNetwork=0,lastMinuteXP=0,roundRewarded=false;
+function wsUrl(){if(location.protocol==='file:')return 'ws://localhost:3000';return `${location.protocol==='https:'?'wss':'ws'}://${location.host}`;}
+function connect(){
+  try{socket=new WebSocket(wsUrl());}catch(e){setConnection(false,'Cannot connect. Start the server first.');return;}
+  socket.addEventListener('open',()=>{connected=true;setConnection(true,'Connected to game server');$('createBtn').disabled=false;$('joinBtn').disabled=false;});
+  socket.addEventListener('close',()=>{connected=false;setConnection(false,'Server disconnected — refresh to reconnect');$('createBtn').disabled=true;$('joinBtn').disabled=true;});
+  socket.addEventListener('error',()=>{connected=false;setConnection(false,'Could not reach server.');});
+  socket.addEventListener('message',ev=>{let m;try{m=JSON.parse(ev.data);}catch{return;}handleMessage(m);});
+}
+function setConnection(on,text){$('connDot').classList.toggle('online',on);$('connText').textContent=text;}
+function send(type,data={}){if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type,...data}));else toast('Not connected to the game server.');}
+function handleMessage(m){
+  switch(m.type){
+    case 'roomJoined':
+      myId=m.playerId;isHost=!!m.isHost;roomCode=m.room.code;room=m.room;selectedVoteMode=(room.players.find(p=>p.id===myId)?.vote?.mode)||'hide_seek';selectedVoteMap=(room.players.find(p=>p.id===myId)?.vote?.map)||'Overgrown';
+      $('landing').classList.add('hidden');$('board').classList.remove('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');$('help').classList.remove('hidden');
+      $('boardCode').textContent=roomCode;buildWorld(room.map);syncRoom(room);renderVotingBoard();toast(`Room ${roomCode} created. Send the code to your friends.`);break;
+    case 'roomState':
+      room=m.room;syncRoom(room);applyRoomLighting();if(room.phase==='lobby'&&!inGame){showBoard();}break;
+    case 'playerPositions': if(room){room.timer=m.timer||0;room.dark=!!m.dark;room.paused=!!m.paused;}applyRoomLighting();if(m.paused!==undefined)freezeControls=!!m.paused||isEliminated;syncRemotePlayers(m.players||[]);if(inGame)$('hudTimer').textContent=room?.timer?`${room.timer}s`:currentMode==='sandbox'?'FREE ROAM':'LIVE';break;
+    case 'roundStarted':
+      currentMode=m.mode;currentMap=m.map;myRole=m.role;ammo=m.ammo||0;bountyTargetName=m.bountyTargetName||'';hideUntil=m.hideUntil||0;if(room)room.dark=!!m.dark;inGame=true;freezeControls=false;isEliminated=false;roundRewarded=false;player.x=m.x||0;player.z=m.z||0;player.y=0;player.vx=0;player.vy=0;player.vz=0;yaw=0;player.yaw=0;resetHandTracking();buildWorld(currentMap);setLocalAvatar();
+      $('board').classList.add('hidden');$('resultPanel').classList.add('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');$('help').classList.remove('hidden');
+      awardXP(10,'Match started');updateCategoryQuest(currentMode);setObjective();toast(`Match started: ${modeName(currentMode)} on ${mapLabel(currentMap)}.`);break;
+    case 'returnedToLobby': if(currentMode==='sandbox'&&!roundRewarded){roundRewarded=true;awardXP(45,'Sandbox session completed');updateQuest('rounds');}inGame=false;freezeControls=false;isEliminated=false;myRole='survivor';bountyTargetName='';applyRoomLighting(true);showBoard();toast('Back at the voting board.');break;
+    case 'roundEnded':
+      inGame=false;freezeControls=true;applyRoomLighting(true);if(!roundRewarded){roundRewarded=true;awardXP(45,'Round completed');updateQuest('rounds');if(m.winner==='survivors'&&myRole!=='monster'||m.winner===myId)awardXP(20,'Victory bonus');}
+      $('resultTitle').textContent=m.winner==='monster'?'THE MONSTER WINS':m.winner==='survivors'?'SURVIVORS WIN':'ROUND COMPLETE';$('resultText').textContent=m.message||'The round has ended.';$('resultPanel').classList.remove('hidden');$('objective').classList.add('hidden');setObjective();break;
+    case 'playerEliminated':
+      if(m.playerId===myId){isEliminated=true;freezeControls=true;toast('You were eliminated. Watch the rest of the round.');}
+      else toast(`${m.name} was eliminated.`);break;
+    case 'lightsChanged': toast(m.message);if(room)room.dark=!!m.dark;applyRoomLighting(true);setObjective();break;
+    case 'roomPaused': freezeControls=!!m.paused||isEliminated;toast(m.message);break;
+    case 'mineResult':
+      if(m.ok){profile.ores+=1;localOres=profile.ores;awardXP(m.xp||12,m.message);updateQuest('mines');}else toast(m.message||'Could not mine that crystal.');break;
+    case 'mineChanged': if(mineMeshes.has(m.nodeId)){mineMeshes.get(m.nodeId).visible=false;}break;
+    case 'attackResult': case 'shootResult': toast(m.message);break;
+    case 'fightHit': if(m.targetId===myId)toast(`${m.attacker} hit you for ${m.damage}.`);else if(m.attacker===myName())toast(`${m.special?'FINISHER!':'Hit!'} ${m.damage} damage.`);break;
+    case 'globalAnnouncement': toast(`SERVER MESSAGE: ${m.message}`);break;
+    case 'playerJoined': toast(`${m.name} joined the room.`);break;
+    case 'playerLeft': toast(`${m.name} left the room.`);break;
+    case 'kicked': case 'roomClosed':
+      toast(m.message||'You were disconnected.');room=null;roomCode='';inGame=false;showLanding();break;
+    case 'leftRoom': room=null;roomCode='';inGame=false;showLanding();break;
+    case 'error': toast(m.message);break;
+    case 'adminAuth':
+      if(m.ok){$('adminLoginView').classList.add('hidden');$('adminControls').classList.remove('hidden');$('adminMessage').textContent=m.message;}
+      else $('adminMessage').textContent=m.message;break;
+    case 'adminRooms': renderAdminRooms(m.rooms||[],m.totalPlayers||0);break;
+    case 'adminNotice': $('adminMessage').textContent=m.message;break;
+  }
+}
+function myName(){return $('playerName').value.trim()||'Player';}
+function showLanding(){ $('landing').classList.remove('hidden');$('board').classList.add('hidden');$('hud').classList.add('hidden');$('topActions').classList.add('hidden');$('help').classList.add('hidden');$('resultPanel').classList.add('hidden');$('objective').classList.add('hidden'); }
+function createRoom(){if(!connected)return toast('Game server is offline.');send('createRoom',{name:myName(),level:levelData().level,monsterIndex:profile.selectedMonster});}
+function joinRoom(){if(!connected)return toast('Game server is offline.');const code=$('roomCode').value.trim().toUpperCase();if(code.length!==6)return toast('Enter the 6-character room code.');send('joinRoom',{name:myName(),level:levelData().level,monsterIndex:profile.selectedMonster,code});}
+function modeName(id){return MODES.find(m=>m.id===id)?.name||id;}
+function mapLabel(name){return MAPS.find(m=>m.name===name)?.label||name;}
+function renderVotingBoard(){
+  const cats=[{id:'monster',title:'BE THE MONSTER',sub:'Hide, hunt or become the nightmare.',mode:'hide_seek'},{id:'sandbox',title:'SANDBOX',sub:'Explore, mine and level up.',mode:'sandbox'},{id:'fight',title:'WWE / FIGHT',sub:'UFC rules or WWE chaos.',mode:'ufc'}];
+  $('categoryChoices').innerHTML=cats.map(c=>`<button class="category ${CATEGORY[selectedVoteMode]===c.id?'selected':''}" data-cat="${c.id}"><strong>${c.title}</strong><small>${c.sub}</small></button>`).join('');
+  $('categoryChoices').querySelectorAll('[data-cat]').forEach(btn=>btn.addEventListener('click',()=>{const c=btn.dataset.cat;selectedVoteMode=c==='monster'?'hide_seek':c==='sandbox'?'sandbox':'ufc';renderVotingBoard();castVote();}));
+  const subs=MODES.filter(m=>CATEGORY[m.id]===CATEGORY[selectedVoteMode]);
+  $('submodeChoices').innerHTML=subs.map(m=>`<button class="submode ${selectedVoteMode===m.id?'selected':''}" data-mode="${m.id}">${m.name}</button>`).join('');
+  $('submodeChoices').querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{selectedVoteMode=btn.dataset.mode;renderVotingBoard();castVote();}));
+  $('mapChoices').innerHTML=MAPS.map(m=>`<button class="map-card ${selectedVoteMap===m.name?'selected':''}" style="--map-color:${m.color}" data-map="${m.name}"><span>${m.label}</span></button>`).join('');
+  $('mapChoices').querySelectorAll('[data-map]').forEach(btn=>btn.addEventListener('click',()=>{selectedVoteMap=btn.dataset.map;renderVotingBoard();castVote();}));
+  $('boardCode').textContent=roomCode||'------';$('startBtn').classList.toggle('hidden',!isHost);$('startBtn').disabled=!isHost||!room||room.players.length<2;
+}
+function castVote(){send('vote',{mode:selectedVoteMode,map:selectedVoteMap});}
+function syncRoom(r){if(!r)return;room=r;const priorMap=currentMap;currentMode=r.mode||currentMode;currentMap=r.map||currentMap;if(inGame&&priorMap!==currentMap)buildWorld(currentMap);$('boardCode').textContent=r.code||roomCode;renderVotingBoard();
+  const me=r.players.find(p=>p.id===myId);if(me){$('readyBtn').textContent=me.ready?'READY ✓':'I\'M READY';$('readyBtn').classList.toggle('primary',me.ready);}
+  $('roster').innerHTML=r.players.map(p=>`<div class="person"><span class="person-name">${escapeHTML(p.name)} ${p.id===r.hostId?'<span class="host-tag">HOST</span>':''}</span><span>${p.ready?'<span class="ready-tag">READY</span>':`<span class="muted">LVL ${p.level}</span>`}</span></div>`).join('')||'<span class="muted">No players yet.</span>';
+  const modeCounts={},mapCounts={};r.players.forEach(p=>{const v=p.vote||{};modeCounts[v.mode]=(modeCounts[v.mode]||0)+1;mapCounts[v.map]=(mapCounts[v.map]||0)+1;});
+  $('voteTally').innerHTML=`<div class="side-head" style="margin:0 0 4px">Modes</div>${Object.entries(modeCounts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="vote-line"><span>${modeName(k)}</span><b>${v}</b></div>`).join('')}<div class="side-head" style="margin:9px 0 4px">Maps</div>${Object.entries(mapCounts).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`<div class="vote-line"><span>${mapLabel(k)}</span><b>${v}</b></div>`).join('')}`;
+  $('boardStatus').textContent=r.players.length<2?'Invite at least one friend. Matches need 2 real players — there are no bots.':isHost?'You are the host. Start the match when everyone has voted.':'Vote for your mode and map, then mark yourself ready. The host starts the match.';
+  syncRemotePlayers(r.players);if(r.phase==='playing'&&inGame){$('hudTimer').textContent=r.timer?`${r.timer}s`:'SANDBOX';$('hudMap').textContent=mapLabel(r.map);$('hudMode').textContent=modeName(r.mode);}
+  renderProfileBits();
+}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function showBoard(){inGame=false;freezeControls=false;$('board').classList.remove('hidden');$('resultPanel').classList.add('hidden');$('objective').classList.add('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');if(room)syncRoom(room);}
+
+// Progress / quest UI.
+function renderProfileBits(){const d=levelData();['boardLevel','profileLevel','hudLevel'].forEach(id=>$(id).textContent=d.level);$('boardXpFill').style.width=`${d.into/d.need*100}%`;$('boardXpText').textContent=`${d.into} / ${d.need} XP to level ${d.level+1}`;$('profileXpFill').style.width=`${d.into/d.need*100}%`;$('profileXpText').textContent=`${profile.totalXP} total XP · ${d.into}/${d.need} toward level ${d.level+1}`;$('hudXp').textContent=`${profile.totalXP} XP`;
+  const mini=[['Play a round',profile.quests.rounds||0,1,profile.claimed.rounds],['Mine crystals',profile.quests.mines||0,3,profile.claimed.mines],['Try categories',(profile.quests.categories||[]).length,2,profile.claimed.categories]];
+  $('questMini').innerHTML=mini.map(q=>`<div class="quest-mini"><span>${q[0]}</span><b>${q[3]?'DONE':`${Math.min(q[1],q[2])}/${q[2]}`}</b></div>`).join('');
+  $('questList').innerHTML=mini.map(q=>`<div class="quest-row"><span>${q[0]}</span><b>${q[3]?'COMPLETE':`${Math.min(q[1],q[2])}/${q[2]}`}</b></div>`).join('');
+  $('monsterList').innerHTML=MONSTERS.map((m,i)=>{const unlocked=unlockedMonster(i);return `<div class="monster-card ${unlocked?'':'locked'} ${profile.selectedMonster===i?'selected':''}"><div><strong>${m.name}</strong><small>${unlocked?m.look:`Unlock at level ${m.level}`}</small></div><button class="tiny ${profile.selectedMonster===i?'primary':''}" data-monster="${i}" ${unlocked?'':'disabled'}>${profile.selectedMonster===i?'SELECTED':unlocked?'SELECT':'LOCKED'}</button></div>`;}).join('');
+  $('monsterList').querySelectorAll('[data-monster]').forEach(b=>b.addEventListener('click',()=>{profile.selectedMonster=Number(b.dataset.monster);saveProfile();renderProfileBits();toast(`${MONSTERS[profile.selectedMonster].name} selected.`);}));
+}
+function openProfile(){$('profilePanel').classList.remove('hidden');renderProfileBits();}
+
+// Global admin UI. Server validates the key and operates on every room in its room registry.
+function openAdmin(){$('adminPanel').classList.remove('hidden');}
+function renderAdminRooms(list,total){$('adminRoomCount').textContent=`${list.length} rooms · ${total} players`;$('adminRoomsList').innerHTML=list.length?list.map(r=>`<div class="admin-room"><b>${r.code}</b> · ${r.phase} · ${r.mode} · ${r.map}<br><span class="muted">${r.players} players</span><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:7px">${(r.users||[]).map(u=>`<button class="tiny danger" data-kick-code="${r.code}" data-kick-id="${u.id}">KICK ${escapeHTML(u.name)}</button>`).join('')}</div></div>`).join(''):'<div class="muted" style="font-size:12px">No live rooms.</div>';$('adminRoomsList').querySelectorAll('[data-kick-id]').forEach(b=>b.onclick=()=>adminAction('kick',{code:b.dataset.kickCode,playerId:b.dataset.kickId}));}
+function adminAction(action,data={}){send('adminAction',{action,...data});}
+
+// Three.js world and avatars.
+const T=window.THREE;
+const renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.xr.enabled=true;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(window.innerWidth,window.innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0x12131b);scene.fog=new T.Fog(0x12131b,35,115);
+const camera=new T.PerspectiveCamera(65,window.innerWidth/window.innerHeight,.1,220);camera.position.set(0,8,12);const xrRig=new T.Group();scene.add(xrRig);xrRig.add(camera);const xrControllers=[];const xrButtonEdges={left:false,right:false};const handPrevious=[new T.Vector3(),new T.Vector3()],handSeen=[false,false],handWorld=new T.Vector3();for(let i=0;i<2;i++){const c=renderer.xr.getControllerGrip(i);c.add(addMesh(c,new T.SphereGeometry(.07,10,8),mat(0xb6ff62,.5,0x557c28),0,0,0));xrRig.add(c);xrControllers.push(c);c.addEventListener('connected',()=>{handSeen[i]=false;});c.addEventListener('disconnected',()=>{handSeen[i]=false;});}
+const hemi=new T.HemisphereLight(0xb8c3e6,0x15121a,1.25);scene.add(hemi);const sun=new T.DirectionalLight(0xe4e1ff,1.1);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);let roomDarkApplied=null;
+let worldGroup=new T.Group();scene.add(worldGroup);let localAvatar=null;const remoteAvatars=new Map(),mineMeshes=new Map(),pushSurfaces=[];let mineData=MINE_POSITIONS.map(n=>({...n,mined:false}));
+const player={x:0,y:0,z:0,yaw:0,vx:0,vy:0,vz:0};const keys={};let dragging=false,lastPointer={x:0,y:0},yaw=0,jump=0,jumpV=0,attackCooldown=0,networkAccumulator=0,uiAccumulator=0;
+function mat(color,roughness=.85,emissive=0){return new T.MeshStandardMaterial({color,roughness,emissive,emissiveIntensity:emissive?0.65:0});}
+function addMesh(group,geo,material,x,y,z,sx=1,sy=1,sz=1){const o=new T.Mesh(geo,material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;group.add(o);return o;}
+function seeded(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function clearWorld(){while(worldGroup.children.length){const c=worldGroup.children.pop();if(c.geometry)c.geometry.dispose();}mineMeshes.clear();pushSurfaces.length=0;}
+function addPushSurface(x,y,z,hx,hy,hz){pushSurfaces.push({x,y,z,hx,hy,hz});}
+function applyRoomLighting(force=false){
+  const dark=!!(inGame&&currentMode==='lights_out'&&room&&room.dark);
+  if(!force&&roomDarkApplied===dark)return;
+  roomDarkApplied=dark;
+  hemi.intensity=dark ? 0.055 : 1.25;
+  sun.intensity=dark ? 0.012 : 1.1;
+  scene.fog.near=dark?1.4:28;scene.fog.far=dark?11:105;
+  if(dark){scene.background.setHex(0x020308);}
+  else{const info=MAPS.find(m=>m.name===currentMap)||MAPS[0];scene.background.setHex(info.sky);}
+}
+function buildWorld(mapName){
+  clearWorld();const info=MAPS.find(m=>m.name===mapName)||MAPS[0];scene.background.setHex(info.sky);scene.fog.color.setHex(info.sky);scene.fog.near=28;scene.fog.far=105;
+  const floor=addMesh(worldGroup,new T.PlaneGeometry(104,94),mat(info.floor,1),0,-.12,0);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
+  const wallMat=mat(info.obstacle,.98);const wall=(x,z,w,d,h=7)=>{addMesh(worldGroup,new T.BoxGeometry(w,h,d),wallMat,x,h/2,z);addPushSurface(x,h/2,z,w/2,h/2,d/2);};
+  wall(0,-47,104,1,8);wall(0,47,104,1,8);wall(-52,0,1,94,8);wall(52,0,1,94,8);
+  const rand=seeded(info.floor+mapName.length*100);const propMat=mat(info.obstacle,.9);const darkMat=mat(0x161820,.98);const stone=new T.BoxGeometry(1,1,1);
+  for(let i=0;i<58;i++){let x=(rand()-.5)*88,z=(rand()-.5)*78;if(Math.abs(x)<8&&Math.abs(z)<8)continue;const w=1.5+rand()*4,d=1.5+rand()*4,h=1+rand()*5.5;const b=addMesh(worldGroup,stone,rand()>.35?propMat:darkMat,x,h/2,z,w,h,d);addPushSurface(x,h/2,z,w/2,h/2,d/2);if(i%8===0){b.rotation.y=rand()*Math.PI;}}
+  // Map-specific silhouettes and a small lit landmark to keep navigation readable.
+  const pillarMat=mat(info.obstacle,.8);for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const x=Math.cos(a)*37,z=Math.sin(a)*31;const p=addMesh(worldGroup,new T.CylinderGeometry(1.0,1.4,8,7),pillarMat,x,4,z);p.rotation.z=(rand()-.5)*.08;addPushSurface(x,4,z,1.45,4,1.45);}
+  const beacon=addMesh(worldGroup,new T.CylinderGeometry(.3,.6,5,8),mat(0x9f8bff,.35,0x4c2680),0,2.5,-8);beacon.castShadow=false;
+  // Fight modes get an obvious central ring.
+  if(currentMode==='ufc'||currentMode==='wwe'){
+    const ring=addMesh(worldGroup,new T.CylinderGeometry(11,11,.7,32),mat(0x303241,.8),0,.25,0);ring.material=mat(0x343542,.7);ring.material.side=T.DoubleSide;
+    const line=addMesh(worldGroup,new T.TorusGeometry(10.3,.12,8,48),mat(0xb6ff62,.4,0x4f7730),0,.72,0);line.rotation.x=Math.PI/2;
+    for(let i=0;i<4;i++){const a=i*Math.PI/2+.5;const x=Math.cos(a)*10.5,z=Math.sin(a)*10.5;addMesh(worldGroup,new T.CylinderGeometry(.17,.17,4,8),mat(0xb6ff62),x,2,z);}
+  }
+  // Crystal nodes are visible for mining in Sandbox.
+  mineData=MINE_POSITIONS.map(n=>({...n,mined:false}));
+  for(const n of mineData){const g=new T.Group();g.position.set(n.x,0,n.z);worldGroup.add(g);const crystal=addMesh(g,new T.OctahedronGeometry(.72,0),mat(0x8e78ff,.25,0x452a91),0,1,0,1,1.65,1);crystal.rotation.y=.6;for(let j=0;j<3;j++){const c=addMesh(g,new T.OctahedronGeometry(.34,0),mat(0x5edbe3,.3,0x225f72),(j-1)*.52,.47,.12,1,1.6,1);c.rotation.z=(j-1)*.4;}mineMeshes.set(n.id,g);g.visible=currentMode==='sandbox';}
+  if(localAvatar){scene.remove(localAvatar);localAvatar=null;}remoteAvatars.forEach(a=>scene.remove(a));remoteAvatars.clear();makeLocalAvatar();applyRoomLighting(true);
+}
+function makeHuman(name,variant=0){
+  const g=new T.Group();const palettes=[0x6b7896,0x8b625a,0x637b69,0x82749c,0x9a805d,0x537b83];const shirt=mat(palettes[variant%palettes.length],.85),skin=mat([0xc58c70,0xd3a18a,0x9d6b53,0xe0b79b][variant%4]),pants=mat(0x242837),shoe=mat(0x11131b),hair=mat([0x17151b,0x3b2921,0x71624c][variant%3]);
+  addMesh(g,new T.CylinderGeometry(.34,.34,.72,10),shirt,0,1.08,0);addMesh(g,new T.SphereGeometry(.26,16,12),skin,0,1.88,0,.9,1.05,.9);addMesh(g,new T.SphereGeometry(.27,12,8),hair,0,2.04,-.035,1,.48,1);
+  const eye=mat(0x101116);addMesh(g,new T.SphereGeometry(.035,8,6),eye,-.09,1.9,.224);addMesh(g,new T.SphereGeometry(.035,8,6),eye,.09,1.9,.224);
+  for(const side of [-1,1]){const arm=addMesh(g,new T.CylinderGeometry(.105,.105,.62,8),shirt,side*.43,1.2,0);arm.rotation.z=side*-.12;const leg=addMesh(g,new T.CylinderGeometry(.13,.13,.68,8),pants,side*.16,.39,0);leg.rotation.z=side*.035;addMesh(g,new T.BoxGeometry(.24,.13,.36),shoe,side*.16,.12,.07);}
+  g.userData.name=name;return g;
+}
+function makeMonster(i){
+  const m=MONSTERS[Math.max(0,Math.min(9,i))],g=new T.Group(),body=mat(m.color,.65),black=mat(0x08090d,.25),glow=mat(0xb6ff62,.25,0x6e9f28),bone=mat(0xc9c3b4,.65);
+  const shape=i%4;
+  addMesh(g,new T.SphereGeometry(.48,16,12),body,0,1.1,0,shape===3?1.3:1,.95,shape===2?1.2:1);
+  addMesh(g,new T.SphereGeometry(.37,16,12),body,0,1.95,.04,shape===1?1.2:.88,1.2,.8);
+  addMesh(g,new T.SphereGeometry(.08,10,8),glow,-.14,2,.34);addMesh(g,new T.SphereGeometry(.08,10,8),glow,.14,2,.34);
+  if(i===0||i===3||i===5||i===8||i===9){for(const s of [-1,1]){const h=addMesh(g,new T.ConeGeometry(.15,.72,7),bone,s*.24,2.47,-.02);h.rotation.z=s*-.25;}}
+  if(i===1||i===5||i===6){addMesh(g,new T.BoxGeometry(.5,.12,.11),black,0,1.75,.34);for(let q=-2;q<=2;q++)addMesh(g,new T.ConeGeometry(.045,.16,5),bone,q*.095,1.67,.39);}
+  if(i===2||i===7){for(let s=-1;s<=1;s+=2){const arm=addMesh(g,new T.CylinderGeometry(.12,.12,.95,8),body,s*.62,1.0,0);arm.rotation.z=s*-.55;}}
+  if(i===8||i===9){for(const s of [-1,1]){const wing=addMesh(g,new T.ConeGeometry(.45,1.65,5),body,s*.64,1.55,-.2,1,1,1);wing.rotation.z=s*-.9;}}
+  if(i===4){for(let j=0;j<7;j++)addMesh(g,new T.BoxGeometry(.12,.12,.12),glow,(Math.random()-.5)*1.3,1+Math.random()*1.5,(Math.random()-.5)*.7);}
+  return g;
+}
+function makeLocalAvatar(){if(localAvatar)scene.remove(localAvatar);localAvatar=myRole==='monster'&&profile.selectedMonster>=0&&unlockedMonster(profile.selectedMonster)?makeMonster(profile.selectedMonster):myRole==='monster'?makeMonster(0):makeHuman(myName(),0);scene.add(localAvatar);}
+function setLocalAvatar(){makeLocalAvatar();}
+function attachGun(avatar){const g=new T.Group();const dark=mat(0x171922,.45),metal=mat(0x727989,.35);addMesh(g,new T.BoxGeometry(.12,.13,.48),dark,0,0,0);addMesh(g,new T.BoxGeometry(.08,.2,.1),dark,0,-.13,-.1);addMesh(g,new T.BoxGeometry(.05,.06,.36),metal,0,.055,-.02);g.position.set(.42,1.22,.05);g.rotation.x=-.1;avatar.add(g);avatar.userData.gunGroup=g;avatar.userData.hasGun=true;}
+function syncRemotePlayers(players){
+  if(!players)return;const seen=new Set();
+  for(const p of players){if(p.id===myId)continue;seen.add(p.id);let a=remoteAvatars.get(p.id);const monster=!!p.isMonster;const monsterIndex=Number.isInteger(p.monsterIndex)&&p.monsterIndex>=0?p.monsterIndex:0;
+    if(!a||!!a.userData.isMonster!==monster||(monster&&a.userData.monsterIndex!==monsterIndex)){if(a)scene.remove(a);a=monster?makeMonster(monsterIndex):makeHuman(p.name,(p.level||1)%6);a.userData.isMonster=monster;a.userData.monsterIndex=monsterIndex;remoteAvatars.set(p.id,a);scene.add(a);}
+    if(p.hasGun&&!a.userData.hasGun)attachGun(a);if(!p.hasGun&&a.userData.gunGroup){a.remove(a.userData.gunGroup);a.userData.gunGroup=null;a.userData.hasGun=false;}
+    a.position.set(p.x||0,p.alive===false?-.35:(p.y||0),p.z||0);a.rotation.y=p.yaw||0;a.rotation.z=p.alive===false?-Math.PI/2:0;a.visible=true;
+    if(p.health!=null&&a.userData.health!==p.health){a.userData.health=p.health;}
+  }
+  for(const [id,a] of remoteAvatars){if(!seen.has(id)){scene.remove(a);remoteAvatars.delete(id);}}
+  if(room&&room.mineNodes){for(const n of room.mineNodes){if(mineMeshes.has(n.id))mineMeshes.get(n.id).visible=currentMode==='sandbox'&&!n.mined;}}
+}
+function setObjective(){
+  if(!inGame){$('objective').classList.add('hidden');return;}
+  $('objective').classList.remove('hidden');let text='';
+  if(currentMode==='sandbox')text='<b>SANDBOX</b> · Explore and mine glowing crystals with E. Complete quests to earn XP.';
+  else if(currentMode==='ufc')text='<b>UFC</b> · Get close. F = punch · G = kick. Empty your opponent’s health.';
+  else if(currentMode==='wwe')text='<b>WWE</b> · F = strike · G = grapple / finisher. Build pressure and finish the fight.';
+  else if(currentMode==='lights_out')text=myRole==='monster'?'<b>YOU ARE THE MONSTER</b> · Hunt in the dark. Hide when the lights return.':myRole==='gunner'?`<b>YOU HAVE THE GUN</b> · One shot. F only works while the lights are on. Ammo: ${ammo}.`:'<b>LIGHTS OUT</b> · Flee in darkness. Find cover and watch the others when the lights return.';
+  else if(currentMode==='hide_seek')text=myRole==='monster'?(Date.now()<hideUntil?`<b>YOU ARE THE MONSTER</b> · The hiding phase ends in ${Math.ceil((hideUntil-Date.now())/1000)}s.`:'<b>YOU ARE THE MONSTER</b> · Find everyone.'):'<b>HIDE & SEEK</b> · Find a hiding spot and survive the monster.';
+  else if(currentMode==='hunt')text=myRole==='monster'?'<b>YOU ARE THE MONSTER</b> · Catch every survivor.':'<b>HUNT</b> · Keep moving. Do not let the monster touch you.';
+  else if(currentMode==='bounty')text=myRole==='monster'?'<b>YOU ARE THE HUNTER</b> · Find the marked bounty.':myRole==='bounty'?'<b>YOU ARE THE BOUNTY</b> · Stay alive until time runs out.':`<b>BOUNTY</b> · Protect ${escapeHTML(bountyTargetName||'the marked player')} and stay alive.`;
+  $('objective').innerHTML=text;
+}
+
+// Desktop controls.
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastPointer.x=e.clientX;lastPointer.y=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
+renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastPointer.x;yaw-=dx*.006;lastPointer.x=e.clientX;lastPointer.y=e.clientY;player.yaw=yaw;});
+renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.repeat)return;
+  if(e.code==='Escape'&&inGame){$('objective').classList.toggle('hidden');}
+  if(e.code==='KeyE')interact();
+  if(e.code==='KeyF'){if(currentMode==='lights_out'&&myRole==='gunner')shoot();else if(currentMode==='ufc'||currentMode==='wwe')attack(currentMode==='ufc'?'punch':'strike');}
+  if(e.code==='KeyG'&&(currentMode==='ufc'||currentMode==='wwe'))attack(currentMode==='ufc'?'kick':'finisher');
+});
+window.addEventListener('keyup',e=>{keys[e.code]=false;});
+function interact(){if(!inGame||freezeControls)return;if(currentMode!=='sandbox')return toast('Nothing to interact with here.');let best=null,dist=3.2;for(const n of mineData){if(n.mined)continue;const d=Math.hypot(n.x-player.x,n.z-player.z);if(d<dist){best=n;dist=d;}}if(!best)return toast('No crystal close enough. Find a glowing crystal.');send('mine',{nodeId:best.id});best.mined=true;if(mineMeshes.has(best.id))mineMeshes.get(best.id).visible=false;}
+function attack(move){if(!inGame||freezeControls||attackCooldown>0)return;attackCooldown=.55;send('attack',{move});}
+function shoot(){if(!inGame||freezeControls)return;if(ammo<=0)return toast('Your gun is empty.');send('shoot');ammo=0;setObjective();}
+
+function handleVRInput(){
+  // The thumbsticks are NOT used for walking in VR. The right stick only snap-turns;
+  // locomotion comes from physically swinging/pushing the tracked hands.
+  const session=renderer.xr.getSession();if(!session)return;
+  for(const source of session.inputSources){
+    const gp=source.gamepad;if(!gp)continue;
+    const axes=gp.axes||[];const ax=Math.abs(axes[2]||0)>Math.abs(axes[0]||0)?axes[2]:(axes[0]||0);
+    if(source.handedness==='right'&&Math.abs(ax)>.78){if(!xrTurnLocked){yaw-=Math.sign(ax)*Math.PI/6;xrTurnLocked=true;}}
+    else if(source.handedness==='right'&&Math.abs(ax)<.35)xrTurnLocked=false;
+    const pressed=!!gp.buttons?.[0]?.pressed,was=xrButtonEdges[source.handedness]||false;
+    if(pressed&&!was){if(currentMode==='sandbox')interact();else if(currentMode==='lights_out'&&myRole==='gunner')shoot();else if(currentMode==='ufc'||currentMode==='wwe')attack(currentMode==='ufc'?'punch':'strike');}
+    xrButtonEdges[source.handedness]=pressed;
+  }
+}
+let xrTurnLocked=false;
+function handTouchesSurface(worldPos){
+  if(worldPos.y<=.13)return 'floor';
+  const r=.14;
+  for(const b of pushSurfaces){
+    if(worldPos.x>=b.x-b.hx-r&&worldPos.x<=b.x+b.hx+r&&
+       worldPos.y>=b.y-b.hy-r&&worldPos.y<=b.y+b.hy+r&&
+       worldPos.z>=b.z-b.hz-r&&worldPos.z<=b.z+b.hz+r)return 'solid';
+  }
+  return '';
+}
+function resetHandTracking(){handSeen[0]=false;handSeen[1]=false;}
+function updateGorillaMovement(dt){
+  const pushLocal=new T.Vector3();let touching=false,floorTouch=false;
+  for(let i=0;i<xrControllers.length;i++){
+    const hand=xrControllers[i];hand.getWorldPosition(handWorld);
+    const surface=handTouchesSurface(handWorld);
+    const current=xrRig.worldToLocal(handWorld.clone());
+    if(!handSeen[i]){handPrevious[i].copy(current);handSeen[i]=true;continue;}
+    if(surface){
+      touching=true;if(surface==='floor')floorTouch=true;
+      // Move the body opposite the hand's movement while the hand is braced.
+      const delta=handPrevious[i].clone().sub(current);
+      if(delta.length()>.28)delta.setLength(.28);
+      pushLocal.add(delta);
+    }
+    handPrevious[i].copy(current);
+  }
+  if(pushLocal.length()>.34)pushLocal.setLength(.34);
+  if(touching){
+    const worldDelta=pushLocal.clone().applyAxisAngle(new T.Vector3(0,1,0),yaw);
+    player.x+=worldDelta.x;player.y+=worldDelta.y;player.z+=worldDelta.z;
+    if(pushLocal.lengthSq()>1e-7&&dt>0){
+      const impulse=worldDelta.clone().multiplyScalar(1/dt);
+      player.vx=T.MathUtils.clamp(player.vx*.18+impulse.x*.82,-12,12);
+      player.vy=T.MathUtils.clamp(player.vy*.18+impulse.y*.82,-12,12);
+      player.vz=T.MathUtils.clamp(player.vz*.18+impulse.z*.82,-12,12);
+    }
+    // A braced hand anchors the body; once released, stored momentum carries on.
+    if(floorTouch&&player.vy<0)player.vy=0;
+  }else{
+    player.vy-=9.8*dt;
+    player.x+=player.vx*dt;player.y+=player.vy*dt;player.z+=player.vz*dt;
+    const drag=Math.pow(.985,dt*60);player.vx*=drag;player.vz*=drag;
+  }
+  if(player.y<0){player.y=0;if(player.vy<0)player.vy=0;player.vx*=.88;player.vz*=.88;}
+  player.x=Math.max(-48,Math.min(48,player.x));player.z=Math.max(-43,Math.min(43,player.z));
+}
+function update(dt){
+  if(!inGame||freezeControls)return;
+  if(renderer.xr.isPresenting){
+    handleVRInput();updateGorillaMovement(dt);
+    xrRig.position.set(player.x,player.y,player.z);xrRig.rotation.y=yaw;
+  }else{
+    xrRig.position.set(0,0,0);xrRig.rotation.set(0,0,0);
+    let forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+    const speed=keys.ShiftLeft||keys.ShiftRight?9.5:6.5;
+    if(forward||side){const fwdX=-Math.sin(yaw),fwdZ=-Math.cos(yaw),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw);player.x+=(fwdX*forward+rightX*side)*speed*dt;player.z+=(fwdZ*forward+rightZ*side)*speed*dt;}
+    if(keys.Space&&jump<=0){jumpV=5;jump=.45;}jump=Math.max(0,jump-dt);if(jump>0||jumpV>0){player.y+=jumpV*dt;jumpV-=15*dt;if(player.y<0){player.y=0;jumpV=0;}}
+    player.x=Math.max(-48,Math.min(48,player.x));player.z=Math.max(-43,Math.min(43,player.z));player.yaw=yaw;
+  }
+  if(localAvatar){localAvatar.position.set(player.x,player.y,player.z);localAvatar.rotation.y=yaw;localAvatar.visible=!renderer.xr.isPresenting;}
+  if(!renderer.xr.isPresenting){const camTarget=new T.Vector3(player.x-Math.sin(yaw)*8,player.y+4.4,player.z-Math.cos(yaw)*8);camera.position.lerp(camTarget,1-Math.pow(.001,dt));camera.lookAt(player.x,player.y+1.15,player.z);}
+  attackCooldown=Math.max(0,attackCooldown-dt);
+  if(currentMode==='sandbox'){for(const [id,g] of mineMeshes){if(g.visible)g.rotation.y+=dt*.45;}}
+  networkAccumulator+=dt;if(networkAccumulator>.055){networkAccumulator=0;send('playerState',{x:player.x,y:player.y,z:player.z,yaw});}
+  if(Date.now()-lastMinuteXP>60000){lastMinuteXP=Date.now();awardXP(5,'Exploration XP');}
+}
+function animate(){const dt=Math.min(clock.getDelta(),.05);update(dt);uiAccumulator+=dt;if(uiAccumulator>.25){uiAccumulator=0;if(inGame&&room){$('hudTimer').textContent=room.timer?`${room.timer}s`:currentMode==='sandbox'?'FREE ROAM':'LIVE';$('hudMap').textContent=mapLabel(currentMap);$('hudMode').textContent=modeName(currentMode);$('hudRole').textContent=myRole==='monster'?'MONSTER':myRole==='gunner'?`GUNNER · ${ammo} BULLET`:myRole.toUpperCase();}}renderer.render(scene,camera);}
+const clock=new T.Clock();buildWorld('Overgrown');renderer.setAnimationLoop(animate);
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+// UI wiring.
+$('createBtn').onclick=createRoom;$('joinBtn').onclick=joinRoom;$('roomCode').addEventListener('input',e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6));
+$('copyCode').onclick=()=>{navigator.clipboard?.writeText(roomCode).then(()=>toast('Room code copied.')).catch(()=>toast(`Room code: ${roomCode}`));};
+$('readyBtn').onclick=()=>{const me=room?.players.find(p=>p.id===myId);send('ready',{ready:!me?.ready});};
+$('startBtn').onclick=()=>send('startRound');
+$('leaveBtn').onclick=()=>send('leaveRoom');$('resultLeave').onclick=()=>send('leaveRoom');
+$('resultBoard').onclick=()=>{if(isHost)send('returnLobby');else toast('The host needs to reopen the voting board.');};
+$('openBoardBtn').onclick=()=>{if(inGame&&!isHost)return toast('The host controls the voting board during a match.');if(inGame)send('returnLobby');else showBoard();};
+$('profileBtn').onclick=openProfile;$('boardProfileBtn').onclick=openProfile;$('hudProfileBtn').onclick=openProfile;
+$('adminOpen').onclick=openAdmin;$('boardAdminBtn').onclick=openAdmin;$('hudAdminBtn').onclick=openAdmin;
+$('pauseAll').onclick=()=>adminAction('pauseAll');$('resumeAll').onclick=()=>adminAction('resumeAll');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).classList.add('hidden'));
+$('adminLoginBtn').onclick=()=>send('adminLogin',{key:$('adminKey').value});$('refreshRooms').onclick=()=>send('adminRefresh');
+$('sendAnnouncement').onclick=()=>{adminAction('announce',{message:$('announcement').value});$('announcement').value='';};$('endAll').onclick=()=>{if(confirm('End every active match?'))adminAction('endAll');};$('resetAll').onclick=()=>{if(confirm('Return every room to its lobby?'))adminAction('resetAll');};$('closeAll').onclick=()=>{if(confirm('Close every live room? This disconnects everyone.'))adminAction('closeAll');};
+$('globalMap').innerHTML=MAPS.map(m=>`<option value="${m.name}">${m.label}</option>`).join('');$('setGlobalMap').onclick=()=>adminAction('setAllMap',{map:$('globalMap').value});$('globalMode').innerHTML=MODES.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');$('setGlobalMode').onclick=()=>adminAction('setAllMode',{mode:$('globalMode').value});
+async function enterVR(){
+  if(renderer.xr.isPresenting){await renderer.xr.getSession()?.end();return;}
+  if(!navigator.xr||!(await navigator.xr.isSessionSupported('immersive-vr'))){toast('VR is not available in this browser. Open LUCID in Meta Quest Browser over HTTPS.');return;}
+  // DOM Overlay keeps the room-code lobby, voting board and controls usable inside Quest VR.
+  const session=await navigator.xr.requestSession('immersive-vr',{
+    optionalFeatures:['local-floor','bounded-floor','dom-overlay'],
+    domOverlay:{root:document.getElementById('app')}
+  });
+  renderer.xr.setReferenceSpaceType('local-floor');
+  xrRig.position.set(player.x,player.y,player.z);xrRig.rotation.y=yaw;camera.position.set(0,0,0);resetHandTracking();
+  await renderer.xr.setSession(session);
+  session.addEventListener('end',()=>{resetHandTracking();xrRig.position.set(0,0,0);xrRig.rotation.set(0,0,0);if(localAvatar)localAvatar.visible=true;$('vrButton').textContent='ENTER VR';});
+  $('vrButton').textContent='EXIT VR';
+}
+$('vrButton').onclick=async()=>{try{await enterVR();}catch(e){console.error(e);toast('Could not start VR. Check that the page is HTTPS and WebXR is supported.');}};
+function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2800);}
+$('playerName').value=localStorage.getItem('lucid_name')||'';$('playerName').addEventListener('change',()=>localStorage.setItem('lucid_name',$('playerName').value.trim()));
+renderProfileBits();connect();
+// Register the PWA shell when hosted on HTTPS (required for normal PWA installation).
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('LUCID service worker:',err)));}
+// Meta's immersive WebXR PWA launch provides a user activation when the app icon is opened.
+// This check keeps ordinary desktop/Quest Browser website visits on the normal lobby screen.
+if(typeof window.getDigitalGoodsService!=='undefined'){
+  requestAnimationFrame(()=>enterVR().catch(err=>{console.error('LUCID immersive PWA launch:',err);toast('Could not enter immersive mode. Open the hosted game in Quest Browser to test WebXR.');}));
+}
+})();
+</script>
+</body>
+</html>
