@@ -338,7 +338,7 @@ function handleMessage(m){
     case 'kicked': case 'roomClosed':
       toast(m.message||'You were disconnected.');room=null;roomCode='';inGame=false;showLanding();break;
     case 'leftRoom': room=null;roomCode='';inGame=false;showLanding();break;
-    case 'error': toast(m.message);break;
+    case 'error': quickStartPending=false;toast(m.message);break;
     case 'adminAuth':
       if(m.ok){isAdmin=true;$('adminLoginView').classList.add('hidden');$('adminControls').classList.remove('hidden');$('adminMessage').textContent=m.message;if(inGame)addAdminVent();}
       else {if(m.pending)$('adminSecondStep').classList.remove('hidden');$('adminMessage').textContent=m.message;}break;
@@ -407,7 +407,13 @@ function renderProfileBits(){const d=levelData();['boardLevel','profileLevel','h
   $('cosmeticList').innerHTML=cosmetics.map(c=>{
     const owned=(miningProfile.ownedCosmetics||[]).includes(c.id),equipped=miningProfile.selectedCosmetic===c.id;
     return `<div class="cosmetic-card"><strong>${c.name}</strong><small>${c.desc}<br>${c.price} Lucid Diamonds</small><button data-cosmetic="${c.id}" class="tiny ${equipped?'primary':''}">${equipped?'EQUIPPED':owned?'EQUIP':'BUY'}</button></div>`;
-  }).join('')+`<div class="cosmetic-card"><strong>Unequip cosmetic</strong><small>Remove your currently equipped cosmetic.</small><button data-cosmetic="none" class="tiny">UNEQUIP</button></div>`;
+  }).join('')+
+  ['admin_stick','admin_badge','admin_gun'].filter(id=>(miningProfile.ownedCosmetics||[]).includes(id)).map(id=>{
+    const names={admin_stick:'Admin Stick',admin_badge:'Admin Badge',admin_gun:'Admin Gun'};
+    const equipped=miningProfile.selectedCosmetic===id;
+    return `<div class="cosmetic-card"><strong>${names[id]}</strong><small>Admin-only cosmetic · awarded by an administrator.</small><button data-cosmetic="${id}" class="tiny ${equipped?'primary':''}">${equipped?'EQUIPPED':'EQUIP'}</button></div>`;
+  }).join('')+
+  `<div class="cosmetic-card"><strong>Unequip cosmetic</strong><small>Remove your currently equipped cosmetic.</small><button data-cosmetic="none" class="tiny">UNEQUIP</button></div>`;
   $('cosmeticList').querySelectorAll('[data-cosmetic]').forEach(b=>b.addEventListener('click',()=>{
     const id=b.dataset.cosmetic;
     if(id==='none'||(miningProfile.ownedCosmetics||[]).includes(id))send('equipCosmetic',{cosmetic:id});
@@ -848,6 +854,9 @@ function updateMineHint(){
   $('mineHint').textContent=shop<28?'Pickaxe Shop nearby · buy or equip your tool.':crusher<18?'Crusher nearby · sell everything in your backpack.':'Follow the glowing purple route markers. E / controller trigger mines an ore vein.';
 }
 function addAdminVent(){
+  if(adminVentGroup)worldGroup.remove(adminVentGroup);
+  if(adminPrivateGroup)worldGroup.remove(adminPrivateGroup);
+  adminVentGroup=null;adminPrivateGroup=null;
   adminVentPoint=currentMap==='The Mines'?{x:185,z:145}:{x:42,z:42};
   adminVentGroup=new T.Group();worldGroup.add(adminVentGroup);
   const door=mat(0x171b27,.3,0x482b77),glow=mat(0xc58bff,.2,0x6a2db4),metal=mat(0x7b8498,.55);
