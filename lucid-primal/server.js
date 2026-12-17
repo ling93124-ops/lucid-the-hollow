@@ -11,6 +11,7 @@ const PUBLIC = path.join(ROOT, "public");
 const PORT = Number(process.env.PORT || 8080);
 const MAX_PLAYERS = 12;
 const MODES = new Set(["hide_seek", "hunt", "bounty", "lights_out", "sandbox", "ufc", "wwe", "cave"]);
+const BE_MONSTER_MODES = new Set(["hide_seek", "hunt", "bounty", "lights_out"]);
 const MAPS = new Set(["Overgrown Jungle", "Crystal Caverns", "The Facility", "Frostbite Ridge", "Abandoned Park"]);
 const CURRENCIES = ["lucidCoins", "hollowCoins", "lucidDiamonds"];
 const rooms = new Map();
@@ -28,11 +29,22 @@ function roomCode() {
 function send(ws, type, data = {}) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type, ...data }));
 }
+function assignRoles(room) {
+  const players = [...room.players.values()];
+  if (BE_MONSTER_MODES.has(room.mode)) {
+    if (!room.players.has(room.monsterId)) room.monsterId = room.hostId || players[0]?.id || null;
+    for (const p of players) p.role = p.id === room.monsterId ? "monster" : "survivor";
+  } else {
+    room.monsterId = null;
+    for (const p of players) p.role = room.mode === "sandbox" ? "monster" : "player";
+  }
+}
 function snapshot(room) {
   return {
-    code: room.code, mode: room.mode, map: room.map,
+    code: room.code, mode: room.mode, map: room.map, monsterId: room.monsterId,
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, level: p.profile.level, selectedMonster: p.profile.selectedMonster,
+      role: p.role, health: p.health, alive: p.alive, parts: { ...p.parts },
       x: p.position.x, y: p.position.y, z: p.position.z,
       vote: p.vote, ready: p.ready
     }))
@@ -87,7 +99,7 @@ wss.on("connection", ws => {
       let room;
       if (msg.type === "create") {
         let code; do { code = roomCode(); } while (rooms.has(code));
-        room = { code, hostId: null, players: new Map(), mode: "sandbox", map: "Overgrown Jungle" };
+        room = { code, hostId: null, monsterId: null, players: new Map(), mode: "sandbox", map: "Overgrown Jungle" };
         rooms.set(code, room);
       } else {
         room = rooms.get(String(msg.code || "").toUpperCase());
@@ -96,11 +108,14 @@ wss.on("connection", ws => {
       if (room.players.size >= MAX_PLAYERS) return send(ws, "error", { message: "This room is full (12 players max)." });
       player = {
         id: crypto.randomUUID(), ws, name: safeName(msg.name), profile: profileFor(msg.profile),
-        position: { x: 0, y: 1.6, z: 0 }, lastMoveAt: 0, vote: { mode: room.mode, map: room.map }, ready: false
+        position: { x: 0, y: 1.6, z: 0 }, lastMoveAt: 0, lastAttackAt: 0,
+        health: 100, alive: true, parts: { head: true, leftArm: true, rightArm: true }, respawnAt: null,
+        role: "player", vote: { mode: room.mode, map: room.map }, ready: false
       };
       if (!room.hostId) room.hostId = player.id;
       player.room = room;
       room.players.set(player.id, player);
+      assignRoles(room);
       send(ws, "joined", { selfId: player.id, host: room.hostId === player.id, profile: player.profile, room: snapshot(room) });
       broadcast(room, "room", { room: snapshot(room) });
       return;
@@ -119,6 +134,7 @@ wss.on("connection", ws => {
       };
       room.mode = tally("mode", room.mode);
       room.map = tally("map", room.map);
+      assignRoles(room);
       broadcast(room, "room", { room: snapshot(room) });
     } else if (msg.type === "move") {
       const now = Date.now();
@@ -128,7 +144,46 @@ wss.on("connection", ws => {
       if (![x,y,z].every(Number.isFinite) || Math.abs(x)>25 || y < 0 || y > 7 || Math.abs(z)>25) return;
       player.lastMoveAt = now;
       player.position = { x, y, z };
-      broadcast(room, "positions", { players: [...room.players.values()].map(p => ({ id:p.id, x:p.position.x, y:p.position.y, z:p.position.z, selectedMonster:p.profile.selectedMonster, level:p.profile.level })) });
+      broadcast(room, "positions", { players: [...room.players.values()].map(p => ({
+        id:p.id, x:p.position.x, y:p.position.y, z:p.position.z, selectedMonster:p.profile.selectedMonster,
+        role:p.role, health:p.health, alive:p.alive, parts:{...p.parts}, level:p.profile.level
+      })) });
+    } else if (msg.type === "attack") {
+      const now = Date.now();
+      const victim = room.players.get(String(msg.targetId || ""));
+      const action = String(msg.action || "");
+      if (!BE_MONSTER_MODES.has(room.mode) || player.role !== "monster" || !victim || victim.role !== "survivor" ||
+          !player.alive || !victim.alive || now - player.lastAttackAt < 420) return;
+      const dx = player.position.x - victim.position.x;
+      const dy = player.position.y - victim.position.y;
+      const dz = player.position.z - victim.position.z;
+      if (Math.hypot(dx, dy, dz) > 2.8) return;
+      if (!["punch", "rip_left_arm", "rip_right_arm", "rip_head"].includes(action)) return;
+      if ((action === "rip_left_arm" && !victim.parts.leftArm) ||
+          (action === "rip_right_arm" && !victim.parts.rightArm) ||
+          (action === "rip_head" && !victim.parts.head)) return;
+      player.lastAttackAt = now;
+      if (action === "punch") {
+        victim.health = Math.max(0, victim.health - 24);
+        const length = Math.hypot(dx, dz) || 1;
+        victim.position.x -= (dx / length) * 0.18;
+        victim.position.z -= (dz / length) * 0.18;
+      } else if (action === "rip_left_arm") {
+        victim.parts.leftArm = false;
+        victim.health = Math.max(0, victim.health - 30);
+      } else if (action === "rip_right_arm") {
+        victim.parts.rightArm = false;
+        victim.health = Math.max(0, victim.health - 30);
+      } else if (action === "rip_head") {
+        victim.parts.head = false;
+        victim.health = 0;
+      }
+      if (victim.health <= 0) {
+        victim.health = 0;
+        victim.alive = false;
+        victim.respawnAt = now + 5500;
+      }
+      broadcast(room, "room", { room: snapshot(room) });
     } else if (msg.type === "profile") {
       // Prototype only: profiles remain client-local until a durable database is connected.
       player.profile = profileFor(msg.profile);
@@ -145,10 +200,29 @@ wss.on("connection", ws => {
     if (!room.players.size) rooms.delete(room.code);
     else {
       if (room.hostId === player.id) room.hostId = room.players.keys().next().value;
+      if (room.monsterId === player.id) room.monsterId = null;
+      assignRoles(room);
       broadcast(room, "room", { room: snapshot(room) });
     }
   });
 });
+
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    let changed = false;
+    for (const p of room.players.values()) {
+      if (!p.alive && p.respawnAt && now >= p.respawnAt) {
+        p.alive = true; p.health = 100;
+        p.parts = { head: true, leftArm: true, rightArm: true };
+        p.respawnAt = null;
+        p.position = { x: (Math.random() - .5) * 6, y: 1.6, z: (Math.random() - .5) * 6 };
+        changed = true;
+      }
+    }
+    if (changed) broadcast(room, "room", { room: snapshot(room) });
+  }
+}, 350).unref?.();
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`LUCID: PRIMAL listening on port ${PORT}`);
