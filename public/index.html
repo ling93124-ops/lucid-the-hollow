@@ -442,6 +442,8 @@ const camera=new T.PerspectiveCamera(65,window.innerWidth/window.innerHeight,.1,
 const xrTargetControllers=[];
 for(let i=0;i<2;i++){
   const target=renderer.xr.getController(i);xrRig.add(target);xrTargetControllers.push(target);
+  const rayGeo=new T.BufferGeometry().setFromPoints([new T.Vector3(0,0,0),new T.Vector3(0,0,-7)]);
+  target.add(new T.Line(rayGeo,new T.LineBasicMaterial({color:0xb6ff62,transparent:true,opacity:.8})));
   target.addEventListener('selectstart',()=>{if(vrLobbyGroup.visible)handleVRLobbySelect(target);});
 }
 vrRaycaster=new T.Raycaster();
