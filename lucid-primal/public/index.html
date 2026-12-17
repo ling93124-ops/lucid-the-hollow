@@ -260,7 +260,8 @@ function syncLocalAvatar(){
 function syncRoomAvatars(){
  if(!room)return;
  mode=room.mode||mode;map=room.map||map;
- if(scene)room.players.forEach(p=>{if(p.id===selfId)syncLocalAvatar();else makeRemote(p)});
+ if(!scene)return;
+ room.players.forEach(p=>{if(p.id===selfId)syncLocalAvatar();else makeRemote(p)});
  updateBoard();
 }
 function updateLooseParts(dt){
@@ -437,7 +438,7 @@ async function startVR(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  document.body.innerHTML='';document.body.style.cssText='margin:0;overflow:hidden;background:#000';
  document.body.appendChild(renderer.domElement);
- scene.add(world);makeArena();localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});scene.add(localAvatar);syncLocalAvatar();setupControllers();
+ scene.add(world);makeArena();localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});scene.add(localAvatar);syncRoomAvatars();setupControllers();
  // Camera height is supplied by the headset; the rig itself remains on the ground.
  camera.position.set(0,0,0);rig.position.set(0,0,0);
  try{
