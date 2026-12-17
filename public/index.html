@@ -22,6 +22,34 @@ button,input{font:inherit}button{border:1px solid var(--line);border-radius:11px
 #profilePanel,#adminPanel,#resultPanel{position:absolute;inset:0;display:grid;place-items:center;background:rgba(3,4,8,.78);backdrop-filter:blur(7px);padding:16px}.modal{width:min(680px,100%);max-height:90vh;overflow:auto;padding:20px}.modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.modal-title{font-size:21px;font-weight:900}.monster-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.monster-card{padding:11px;border:1px solid var(--line);border-radius:10px;background:#171822;display:flex;justify-content:space-between;gap:10px;align-items:center}.monster-card.locked{opacity:.53}.monster-card.selected{border-color:var(--acid)}.monster-card strong{font-size:12px}.monster-card small{display:block;color:var(--muted);font-size:10px}.quest-row{padding:10px 0;border-bottom:1px solid var(--line);font-size:12px;display:flex;justify-content:space-between;gap:10px}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.admin-room{border:1px solid var(--line);border-radius:9px;padding:9px;margin:6px 0;font-size:11px}.result-card{text-align:center;width:min(500px,100%);padding:28px}.result-card h2{font-size:32px;margin:7px 0}.result-card p{color:#c3c4d2}.keycap{font-family:ui-monospace,monospace;font-size:10px;border:1px solid #67697a;border-radius:4px;padding:1px 5px;color:#fff}
 @media(max-width:850px){.landing-card{grid-template-columns:1fr;gap:20px}.landing-card .tagline{max-width:600px}.landing-actions{grid-template-columns:1fr 1fr}.landing-actions .form-label,.landing-actions #playerName,.landing-actions #roomCode,.landing-actions #createBtn,.landing-actions #joinBtn{grid-column:span 2}.landing-actions .row{grid-column:span 2}.landing-actions .form-label{margin-bottom:-6px}#board{grid-template-columns:1fr;inset:7px;max-height:calc(100% - 14px);padding:12px}.board-side{display:grid;grid-template-columns:1fr 1fr}.maps{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:560px){.screen{padding:10px}.landing-card{padding:22px}.brand{font-size:43px}.mode-categories{grid-template-columns:1fr}.category{min-height:62px}.maps{grid-template-columns:repeat(2,1fr)}.map-card{height:62px}.board-side{grid-template-columns:1fr 1fr}.board-title{font-size:19px}.room-code{font-size:17px}#hud{left:8px;top:8px}.hud-chip{padding:7px 9px;font-size:10px}#objective{top:58px}#help{left:8px;bottom:8px;max-width:70vw}#topActions{right:7px;top:7px}.monster-grid{grid-template-columns:1fr}.admin-grid{grid-template-columns:1fr}}
+
+/* LUCID visual pass: cleaner hierarchy, richer contrast and clearer map previews. */
+.landing-card{border-radius:28px;border-color:rgba(182,255,98,.2);background:linear-gradient(135deg,rgba(18,20,29,.97),rgba(12,13,22,.94));box-shadow:0 30px 110px rgba(0,0,0,.68),inset 0 1px rgba(255,255,255,.06)}
+.landing-card:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.14;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(90deg,#000,transparent 78%)}
+.brand{text-shadow:0 0 34px rgba(182,255,98,.1)}.tagline{line-height:1.65;color:#d4d5e0}
+.landing-actions button{min-height:47px;font-weight:800;letter-spacing:.035em}.primary{box-shadow:0 8px 26px rgba(182,255,98,.12)}
+.panel{border-color:rgba(202,204,255,.19);box-shadow:0 28px 100px rgba(0,0,0,.58),inset 0 1px rgba(255,255,255,.035)}
+#board{border-radius:22px;border-color:rgba(182,255,98,.18);background:linear-gradient(145deg,rgba(12,14,22,.97),rgba(7,8,13,.95));box-shadow:0 30px 110px #000c}
+.board-title{font-size:25px}.section-title{color:#d8d9e7}
+.category{border-radius:15px;min-height:98px;background:linear-gradient(145deg,rgba(42,43,61,.96),rgba(17,18,28,.98));transition:transform .16s,border-color .16s,box-shadow .16s}
+.category:hover{transform:translateY(-2px);box-shadow:0 12px 26px #0005}.category strong{font-size:13px;letter-spacing:.045em}.category small{line-height:1.4}
+.maps{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.map-card{height:122px;min-height:122px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;padding:12px;border-radius:14px;border-color:rgba(255,255,255,.12);background:radial-gradient(ellipse at 72% 24%,rgba(255,255,255,.22),transparent 46%),linear-gradient(145deg,var(--map-color),#11131e 82%);transition:transform .16s,border-color .16s,filter .16s}
+.map-card:before{content:"";position:absolute;inset:8px 8px 32px;border:1px solid rgba(255,255,255,.14);border-radius:9px;opacity:.55;background:linear-gradient(135deg,transparent 43%,rgba(255,255,255,.12) 44%,transparent 46%),radial-gradient(circle at 25% 35%,rgba(255,255,255,.18),transparent 25%)}
+.map-card:after{background:linear-gradient(0deg,rgba(5,6,11,.96),rgba(5,6,11,.12) 80%)}
+.map-card:hover{transform:translateY(-3px);filter:brightness(1.12)}.map-card.selected{outline:none;border-color:var(--acid);box-shadow:inset 0 0 0 1px var(--acid),0 0 24px rgba(182,255,98,.18)}
+.map-card .map-kicker,.map-card .map-title,.map-card small{position:relative;z-index:2}
+.map-card .map-kicker{font-size:8px;line-height:1.2;letter-spacing:.18em;color:#d8d9e4;font-weight:900}
+.map-card .map-title{font-size:13px;line-height:1.2;font-weight:950;color:#fff;text-shadow:0 2px 8px #000}
+.map-card small{font-size:9px;line-height:1.25;color:#c4c6d2;max-width:100%;text-shadow:0 1px 5px #000}
+.board-actions button{font-weight:850;letter-spacing:.025em}.side-box{background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));border-radius:16px}
+.hud-chip{border-radius:13px;border-color:rgba(182,255,98,.18);box-shadow:0 8px 28px #0008}
+#objective{border-color:rgba(182,255,98,.24);box-shadow:0 10px 32px #0008}
+.monster-card{border-radius:13px;background:linear-gradient(145deg,#202130,#12131d)}.monster-card strong{letter-spacing:.02em}
+button{font-weight:700}button:focus-visible,input:focus-visible{outline:2px solid var(--acid);outline-offset:2px}
+@media(max-width:850px){.maps{grid-template-columns:repeat(3,minmax(0,1fr))}.map-card{height:106px;min-height:106px}}
+@media(max-width:560px){.maps{grid-template-columns:repeat(2,minmax(0,1fr))}.map-card{height:100px;min-height:100px}.landing-card:after{display:none}.category{min-height:72px}}
+
 </style>
 </head>
 <body>
@@ -94,16 +122,16 @@ const MODES = [
   {id:'wwe',name:'WWE',group:'fight',desc:'Big hits, grapples and finishers.'}
 ];
 const MAPS = [
-  {name:'Overgrown',label:'The Overgrown',color:'#385b3d',floor:0x263e2d,sky:0x121d19,obstacle:0x506849},
-  {name:'Ash Quarry',label:'Ash Quarry',color:'#75534a',floor:0x39302e,sky:0x211819,obstacle:0x806253},
-  {name:'Frostline',label:'Frostline',color:'#456779',floor:0x52636c,sky:0x17232f,obstacle:0x879baa},
-  {name:'Blacksite 09',label:'Blacksite 09',color:'#454957',floor:0x282c35,sky:0x10121a,obstacle:0x646a79},
-  {name:'Dune Burial',label:'Dune Burial',color:'#88704a',floor:0x706044,sky:0x292219,obstacle:0x9a8054},
-  {name:'Cinderworks',label:'Cinderworks',color:'#743a35',floor:0x372323,sky:0x1e0e12,obstacle:0x733e35},
-  {name:'Drowned Ward',label:'Drowned Ward',color:'#315b61',floor:0x243b40,sky:0x101e26,obstacle:0x496a6d},
-  {name:'Hollow Carnival',label:'Hollow Carnival',color:'#774b79',floor:0x322238,sky:0x1c1225,obstacle:0x77537e},
-  {name:'Moon Vault',label:'Moon Vault',color:'#51516e',floor:0x292a3c,sky:0x0d1020,obstacle:0x777a9b},
-  {name:'Cathedral Ruins',label:'Cathedral Ruins',color:'#706c59',floor:0x393a34,sky:0x171a1a,obstacle:0x777866}
+  {name:'Overgrown',label:'The Overgrown',biome:'WILDERNESS',desc:'Ancient trees, roots and ruined paths.',color:'#385b3d',floor:0x263e2d,sky:0x121d19,obstacle:0x506849,accent:0x9bce72},
+  {name:'Ash Quarry',label:'Ash Quarry',biome:'VOLCANIC',desc:'Basalt cliffs and glowing fault lines.',color:'#75534a',floor:0x39302e,sky:0x211819,obstacle:0x806253,accent:0xff784d},
+  {name:'Frostline',label:'Frostline',biome:'FROZEN',desc:'Blue ice spires in a frozen valley.',color:'#456779',floor:0x52636c,sky:0x17232f,obstacle:0x879baa,accent:0x9beaff},
+  {name:'Blacksite 09',label:'Blacksite 09',biome:'FACILITY',desc:'An abandoned research complex.',color:'#454957',floor:0x282c35,sky:0x10121a,obstacle:0x646a79,accent:0x9bb7ff},
+  {name:'Dune Burial',label:'Dune Burial',biome:'DESERT',desc:'Sandstone temples and buried ruins.',color:'#88704a',floor:0x706044,sky:0x292219,obstacle:0x9a8054,accent:0xf2c879},
+  {name:'Cinderworks',label:'Cinderworks',biome:'INDUSTRIAL',desc:'A furnace yard full of pipes and heat.',color:'#743a35',floor:0x372323,sky:0x1e0e12,obstacle:0x733e35,accent:0xff633f},
+  {name:'Drowned Ward',label:'Drowned Ward',biome:'FLOODED',desc:'Broken docks and a sunken district.',color:'#315b61',floor:0x243b40,sky:0x101e26,obstacle:0x496a6d,accent:0x5ad9d0},
+  {name:'Hollow Carnival',label:'Hollow Carnival',biome:'CARNIVAL',desc:'Abandoned tents beneath a dead midway.',color:'#774b79',floor:0x322238,sky:0x1c1225,obstacle:0x77537e,accent:0xff9fca},
+  {name:'Moon Vault',label:'Moon Vault',biome:'COSMIC',desc:'A silent observatory beneath a strange sky.',color:'#51516e',floor:0x292a3c,sky:0x0d1020,obstacle:0x777a9b,accent:0xb7a6ff},
+  {name:'Cathedral Ruins',label:'Cathedral Ruins',biome:'GOTHIC',desc:'Fallen arches and forgotten stained glass.',color:'#706c59',floor:0x393a34,sky:0x171a1a,obstacle:0x777866,accent:0xd9c995}
 ];
 const MONSTERS = [
   {name:'The Hollow',look:'A faceless stalker',color:0x777d86,level:10},
@@ -204,7 +232,7 @@ function renderVotingBoard(){
   const subs=MODES.filter(m=>CATEGORY[m.id]===CATEGORY[selectedVoteMode]);
   $('submodeChoices').innerHTML=subs.map(m=>`<button class="submode ${selectedVoteMode===m.id?'selected':''}" data-mode="${m.id}">${m.name}</button>`).join('');
   $('submodeChoices').querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{selectedVoteMode=btn.dataset.mode;renderVotingBoard();castVote();}));
-  $('mapChoices').innerHTML=MAPS.map(m=>`<button class="map-card ${selectedVoteMap===m.name?'selected':''}" style="--map-color:${m.color}" data-map="${m.name}"><span>${m.label}</span></button>`).join('');
+  $('mapChoices').innerHTML=MAPS.map(m=>'<button class="map-card '+(selectedVoteMap===m.name?'selected':'')+'" style="--map-color:'+m.color+'" data-map="'+m.name+'" title="'+m.desc+'"><span class="map-kicker">'+m.biome+'</span><span class="map-title">'+m.label+'</span><small>'+m.desc+'</small></button>').join('');
   $('mapChoices').querySelectorAll('[data-map]').forEach(btn=>btn.addEventListener('click',()=>{selectedVoteMap=btn.dataset.map;renderVotingBoard();castVote();}));
   $('boardCode').textContent=roomCode||'------';$('startBtn').classList.toggle('hidden',!isHost);$('startBtn').disabled=!isHost||!room||room.players.length<2;
 }
@@ -260,45 +288,183 @@ function applyRoomLighting(force=false){
   else{const info=MAPS.find(m=>m.name===currentMap)||MAPS[0];scene.background.setHex(info.sky);}
 }
 function buildWorld(mapName){
-  clearWorld();const info=MAPS.find(m=>m.name===mapName)||MAPS[0];scene.background.setHex(info.sky);scene.fog.color.setHex(info.sky);scene.fog.near=28;scene.fog.far=105;
-  const floor=addMesh(worldGroup,new T.PlaneGeometry(104,94),mat(info.floor,1),0,-.12,0);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
-  const wallMat=mat(info.obstacle,.98);const wall=(x,z,w,d,h=7)=>{addMesh(worldGroup,new T.BoxGeometry(w,h,d),wallMat,x,h/2,z);addPushSurface(x,h/2,z,w/2,h/2,d/2);};
-  wall(0,-47,104,1,8);wall(0,47,104,1,8);wall(-52,0,1,94,8);wall(52,0,1,94,8);
-  const rand=seeded(info.floor+mapName.length*100);const propMat=mat(info.obstacle,.9);const darkMat=mat(0x161820,.98);const stone=new T.BoxGeometry(1,1,1);
-  for(let i=0;i<58;i++){let x=(rand()-.5)*88,z=(rand()-.5)*78;if(Math.abs(x)<8&&Math.abs(z)<8)continue;const w=1.5+rand()*4,d=1.5+rand()*4,h=1+rand()*5.5;const b=addMesh(worldGroup,stone,rand()>.35?propMat:darkMat,x,h/2,z,w,h,d);addPushSurface(x,h/2,z,w/2,h/2,d/2);if(i%8===0){b.rotation.y=rand()*Math.PI;}}
-  // Map-specific silhouettes and a small lit landmark to keep navigation readable.
-  const pillarMat=mat(info.obstacle,.8);for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const x=Math.cos(a)*37,z=Math.sin(a)*31;const p=addMesh(worldGroup,new T.CylinderGeometry(1.0,1.4,8,7),pillarMat,x,4,z);p.rotation.z=(rand()-.5)*.08;addPushSurface(x,4,z,1.45,4,1.45);}
-  const beacon=addMesh(worldGroup,new T.CylinderGeometry(.3,.6,5,8),mat(0x9f8bff,.35,0x4c2680),0,2.5,-8);beacon.castShadow=false;
-  // Fight modes get an obvious central ring.
-  if(currentMode==='ufc'||currentMode==='wwe'){
-    const ring=addMesh(worldGroup,new T.CylinderGeometry(11,11,.7,32),mat(0x303241,.8),0,.25,0);ring.material=mat(0x343542,.7);ring.material.side=T.DoubleSide;
-    const line=addMesh(worldGroup,new T.TorusGeometry(10.3,.12,8,48),mat(0xb6ff62,.4,0x4f7730),0,.72,0);line.rotation.x=Math.PI/2;
-    for(let i=0;i<4;i++){const a=i*Math.PI/2+.5;const x=Math.cos(a)*10.5,z=Math.sin(a)*10.5;addMesh(worldGroup,new T.CylinderGeometry(.17,.17,4,8),mat(0xb6ff62),x,2,z);}
+  clearWorld();
+  const info=MAPS.find(m=>m.name===mapName)||MAPS[0];
+  scene.background.setHex(info.sky);scene.fog.color.setHex(info.sky);scene.fog.near=24;scene.fog.far=118;
+
+  const floorGeo=new T.PlaneGeometry(104,94,36,32),floorPos=floorGeo.attributes.position;
+  const terrainSeed=seeded(info.floor+mapName.length*701);
+  const terrainStrength=mapName==='Dune Burial'?0.42:mapName==='Overgrown'?0.2:0.12;
+  for(let i=0;i<floorPos.count;i++){
+    const x=floorPos.getX(i),y=floorPos.getY(i);
+    floorPos.setZ(i,Math.sin(x*.12+mapName.length)*Math.cos(y*.14+info.floor%13)*terrainStrength+(terrainSeed()-.5)*.045);
   }
-  // Crystal nodes are visible for mining in Sandbox.
+  floorGeo.computeVertexNormals();
+  const floor=addMesh(worldGroup,floorGeo,mat(info.floor,1),0,-.12,0);
+  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
+
+  const wallMat=mat(info.obstacle,.98),propMat=mat(info.obstacle,.9),darkMat=mat(0x171923,.96);
+  const accentMat=mat(info.accent,.48,info.accent),glowMat=mat(info.accent,.28,info.accent);
+  const wall=(x,z,w,d,h=7)=>{addMesh(worldGroup,new T.BoxGeometry(w,h,d),wallMat,x,h/2,z);addPushSurface(x,h/2,z,w/2,h/2,d/2);};
+  const block=(x,z,w,h,d,material=propMat)=>{const o=addMesh(worldGroup,new T.BoxGeometry(w,h,d),material,x,h/2,z);addPushSurface(x,h/2,z,w/2,h/2,d/2);return o;};
+  const rock=(x,z,sx,sy,sz,material=propMat)=>{const o=addMesh(worldGroup,new T.DodecahedronGeometry(1,0),material,x,sy/2,z,sx,sy,sz);o.rotation.set(.08,terrainSeed()*Math.PI,.05);addPushSurface(x,sy/2,z,sx*.72,sy*.52,sz*.72);return o;};
+  const pillar=(x,z,h,r=.8,material=propMat)=>{addMesh(worldGroup,new T.CylinderGeometry(r*.78,r,h,8),material,x,h/2,z);addPushSurface(x,h/2,z,r,h/2,r);};
+  const tree=(x,z,s=1)=>{
+    const trunkH=3.2*s;
+    addMesh(worldGroup,new T.CylinderGeometry(.22*s,.38*s,trunkH,7),darkMat,x,trunkH/2,z);addPushSurface(x,trunkH/2,z,.36*s,trunkH/2,.36*s);
+    addMesh(worldGroup,new T.SphereGeometry(1,9,7),propMat,x,3.35*s,z,.94*s,1.05*s,.9*s);
+    addMesh(worldGroup,new T.SphereGeometry(1,8,6),accentMat,x-.48*s,3.05*s,z+.12*s,.6*s,.63*s,.58*s);
+    addMesh(worldGroup,new T.SphereGeometry(1,8,6),propMat,x+.46*s,3.12*s,z-.1*s,.58*s,.65*s,.58*s);
+  };
+  const spike=(x,z,h,r,material=accentMat)=>{const o=addMesh(worldGroup,new T.ConeGeometry(r,h,7),material,x,h/2,z);addPushSurface(x,h/2,z,r*.7,h/2,r*.7);return o;};
+  const lamp=(x,z,h=3)=>{addMesh(worldGroup,new T.CylinderGeometry(.09,.13,h,7),darkMat,x,h/2,z);addMesh(worldGroup,new T.SphereGeometry(.22,8,6),glowMat,x,h+.08,z);};
+  const arch=(x,z,h=5,w=6)=>{
+    pillar(x-w/2,z,h,.48,wallMat);pillar(x+w/2,z,h,.48,wallMat);
+    addMesh(worldGroup,new T.BoxGeometry(w,.58,.72),wallMat,x,h,z);addPushSurface(x,h,z,w/2,.3,.4);
+  };
+
+  wall(0,-47,104,1,8);wall(0,47,104,1,8);wall(-52,0,1,94,8);wall(52,0,1,94,8);
+  const spawnRing=addMesh(worldGroup,new T.TorusGeometry(8.7,.12,7,48),accentMat,0,.05,0);
+  spawnRing.rotation.x=Math.PI/2;spawnRing.castShadow=false;
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+.785;rock(Math.cos(a)*11.5,Math.sin(a)*11.5,1.1,1.2,1.1,wallMat);}
+
+  const rand=seeded(info.floor+mapName.length*100);
+  for(let i=0;i<22;i++){
+    const x=(rand()-.5)*86,z=(rand()-.5)*76;if(Math.hypot(x,z)<13)continue;
+    if(i%3===0)rock(x,z,1+rand()*1.8,1+rand()*2.2,1+rand()*1.8,propMat);
+    else{const b=block(x,z,1.8+rand()*2.7,1.5+rand()*3.5,1.7+rand()*2.5,i%3===1?darkMat:propMat);if(i%2===0)b.rotation.y=rand()*Math.PI;}
+  }
+
+  if(mapName==='Overgrown'){
+    for(let i=0;i<13;i++){const a=i/13*Math.PI*2,r=25+(i%3)*5;tree(Math.cos(a)*r,Math.sin(a)*r,.78+(i%4)*.11);}
+    for(let i=0;i<7;i++){const x=-29+i*9,z=(i%2?18:-22),log=addMesh(worldGroup,new T.CylinderGeometry(.35,.42,6,7),darkMat,x,1.1,z);log.rotation.z=Math.PI/2;log.rotation.y=.18;addPushSurface(x,1.1,z,3,.45,.45);rock(x+2,z+2,1.3,.8,1.4,propMat);}
+    for(let i=0;i<9;i++)spike((rand()-.5)*65,(rand()-.5)*60,.8+rand()*.7,.22,accentMat);
+  }else if(mapName==='Ash Quarry'){
+    for(let i=0;i<15;i++){const a=i/15*Math.PI*2,r=22+(i%3)*5;rock(Math.cos(a)*r,Math.sin(a)*r,1.5+rand()*2.1,2+rand()*4,1.4+rand()*2,wallMat);}
+    for(let i=0;i<7;i++)spike(-31+i*10,(i%2?23:-24),3+rand()*4,1.15,propMat);
+    for(let i=0;i<4;i++){const x=-27+i*18,z=(i%2?13:-13),pool=addMesh(worldGroup,new T.CylinderGeometry(3.2,3.2,.06,24),new T.MeshStandardMaterial({color:0x8e3225,emissive:0xff3d1c,emissiveIntensity:.42,roughness:.5}),x,.015,z);pool.castShadow=false;const rim=addMesh(worldGroup,new T.TorusGeometry(3.25,.12,6,24),glowMat,x,.09,z);rim.rotation.x=Math.PI/2;}
+  }else if(mapName==='Frostline'){
+    const ice=mat(0x8bd7ed,.25,0x245d75);
+    for(let i=0;i<16;i++){const a=i/16*Math.PI*2,r=22+(i%4)*5,x=Math.cos(a)*r,z=Math.sin(a)*r,h=3+rand()*5;spike(x,z,h,.7+rand()*.55,ice);addMesh(worldGroup,new T.OctahedronGeometry(.75,0),glowMat,x,h*.45,z,1.1,1.8,1.05);}
+    for(let i=0;i<8;i++){const x=-32+i*9,z=(i%2?26:-26);pillar(x,z,2.7,.9,wallMat);addMesh(worldGroup,new T.ConeGeometry(1.7,3.2,7),ice,x,4.2,z);}
+  }else if(mapName==='Blacksite 09'){
+    for(let i=0;i<7;i++){const x=-31+i*10,z=(i%2?21:-21),box=block(x,z,6,3.4,3.2,i%2?darkMat:wallMat);box.rotation.y=i%2?.1:-.1;addMesh(worldGroup,new T.BoxGeometry(5.3,.12,3.25),accentMat,x,3.25,z);for(let j=0;j<3;j++)addMesh(worldGroup,new T.BoxGeometry(.08,2.1,.08),glowMat,x-2+j*2,1.6,z+1.66);}
+    for(let i=0;i<4;i++){const x=(i-1.5)*15;pillar(x,-4,8,.35,darkMat);addMesh(worldGroup,new T.BoxGeometry(5,.3,.3),wallMat,x,7.5,-4);lamp(x,-4,8.3);}
+    for(let i=0;i<6;i++)lamp(-35+i*14,0,2.5);
+  }else if(mapName==='Dune Burial'){
+    const sand=mat(0xb99a64,.98),stone=mat(0x9c8356,.95);
+    for(let i=0;i<4;i++){const x=-27+i*18,z=(i%2?17:-17),pyramid=addMesh(worldGroup,new T.ConeGeometry(5.2,6.8,4),sand,x,3.4,z);pyramid.rotation.y=Math.PI/4;addPushSurface(x,3.4,z,4.1,3.4,4.1);arch(x,z+7,4.3,5.3);}
+    for(let i=0;i<9;i++)pillar(-36+i*9,(i%2?30:-30),2.2+rand()*2,.65,stone);
+    for(let i=0;i<12;i++){const x=(rand()-.5)*78,z=(rand()-.5)*68;if(Math.hypot(x,z)>15)spike(x,z,.7+rand()*.8,.32,accentMat);}
+  }else if(mapName==='Cinderworks'){
+    for(let i=0;i<5;i++){const x=-28+i*14,z=(i%2?18:-18);addMesh(worldGroup,new T.CylinderGeometry(2.4,2.7,5.5,9),darkMat,x,2.75,z);addPushSurface(x,2.75,z,2.5,2.75,2.5);const band=addMesh(worldGroup,new T.TorusGeometry(2.35,.2,7,24),glowMat,x,1.2,z);band.rotation.x=Math.PI/2;addMesh(worldGroup,new T.CylinderGeometry(.35,.35,3.8,7),wallMat,x,7,z);}
+    for(let i=0;i<8;i++){const x=-34+i*9,z=(i%2?29:-29),pipe=addMesh(worldGroup,new T.CylinderGeometry(.22,.22,7,8),propMat,x,3,z);pipe.rotation.z=Math.PI/2;addPushSurface(x,3,z,3.5,.25,.25);}
+    for(let i=0;i<7;i++)lamp(-30+i*10,0,2.4);
+  }else if(mapName==='Drowned Ward'){
+    const water=new T.MeshStandardMaterial({color:0x1a6875,transparent:true,opacity:.38,roughness:.18,metalness:.2});
+    for(let i=0;i<5;i++){const x=-30+i*15,z=(i%2?16:-16),pool=addMesh(worldGroup,new T.PlaneGeometry(13,11),water,x,.035,z);pool.rotation.x=-Math.PI/2;pool.receiveShadow=false;}
+    for(let i=0;i<11;i++){const x=-35+i*7,z=(i%2?28:-28);pillar(x,z,1.4+rand()*3,.8,wallMat);const cap=addMesh(worldGroup,new T.BoxGeometry(3.8,.35,3.8),propMat,x,2.6,z);addPushSurface(x,2.6,z,1.9,.2,1.9);if(i%3===0)lamp(x,z,3.2);}
+    block(0,0,14,.8,3,wallMat);for(let i=0;i<4;i++)rock(-27+i*18,0,2,1.2,2,propMat);
+  }else if(mapName==='Hollow Carnival'){
+    for(let i=0;i<6;i++){const x=-30+i*12,z=(i%2?18:-18),tent=addMesh(worldGroup,new T.ConeGeometry(3.6,5.6,8),i%2?accentMat:propMat,x,2.8,z);tent.rotation.y=i*.4;addMesh(worldGroup,new T.CylinderGeometry(3.25,3.25,.25,16),darkMat,x,.14,z);const trim=addMesh(worldGroup,new T.TorusGeometry(3.1,.1,6,24),glowMat,x,.32,z);trim.rotation.x=Math.PI/2;}
+    const wheel=new T.Group();worldGroup.add(wheel);wheel.position.set(0,5,-29);const wheelMesh=addMesh(wheel,new T.TorusGeometry(5,.18,7,32),accentMat,0,0,0);wheelMesh.rotation.y=Math.PI/2;
+    for(let i=0;i<8;i++){const a=i/8*Math.PI*2,pod=addMesh(wheel,new T.BoxGeometry(.75,.75,.75),glowMat,Math.cos(a)*5,Math.sin(a)*5,0);pod.rotation.z=a;}
+    const support=addMesh(worldGroup,new T.BoxGeometry(.3,5,.3),darkMat,0,2.5,-29);support.rotation.z=.12;addPushSurface(0,2.5,-29,.2,2.5,.2);
+    for(let i=0;i<9;i++)lamp(-36+i*9,0,2.2);
+  }else if(mapName==='Moon Vault'){
+    const portal=new T.Group();worldGroup.add(portal);portal.position.set(0,4,-25);
+    const ring1=addMesh(portal,new T.TorusGeometry(7,.38,10,48),glowMat,0,0,0);ring1.rotation.y=Math.PI/2;
+    const ring2=addMesh(portal,new T.TorusGeometry(5.7,.13,7,48),accentMat,0,0,0);ring2.rotation.y=Math.PI/2;ring2.rotation.z=.12;
+    addMesh(portal,new T.IcosahedronGeometry(1.6,1),mat(0x7770b9,.2,0x4c3b9c),0,0,0).castShadow=false;
+    pillar(-26,22,6,.45,wallMat);pillar(26,22,6,.45,wallMat);
+    for(let i=0;i<10;i++){const a=i/10*Math.PI*2;spike(Math.cos(a)*29,Math.sin(a)*25,2+rand()*3,.6,propMat);}
+    for(let i=0;i<7;i++)lamp(-30+i*10,-5,2.6);
+  }else if(mapName==='Cathedral Ruins'){
+    for(let i=0;i<4;i++){const x=-27+i*18,z=(i%2?18:-18);arch(x,z,6.5,8);const window=addMesh(worldGroup,new T.TorusGeometry(1.5,.18,7,24),accentMat,x,4.2,z+.5);window.rotation.y=Math.PI/2;addMesh(worldGroup,new T.BoxGeometry(2.4,.12,.16),glowMat,x,4.2,z+.55);}
+    for(let i=0;i<10;i++)pillar(-36+i*8,(i%2?30:-30),3+rand()*3,.7,wallMat);
+    for(let i=0;i<7;i++){const rubble=rock(-30+i*10,(i%2?5:-5),1.6,1.1,1.4,propMat);rubble.rotation.z=.2;}
+  }
+
+  if(currentMode==='ufc'||currentMode==='wwe'){
+    addMesh(worldGroup,new T.CylinderGeometry(11,11,.7,32),mat(0x303241,.8),0,.25,0);
+    const matLine=mat(0xb6ff62,.4,0x4f7730),line=addMesh(worldGroup,new T.TorusGeometry(10.3,.12,8,48),matLine,0,.72,0);
+    line.rotation.x=Math.PI/2;
+    for(let i=0;i<4;i++){const a=i*Math.PI/2+.5,x=Math.cos(a)*10.5,z=Math.sin(a)*10.5;addMesh(worldGroup,new T.CylinderGeometry(.17,.17,4,8),matLine,x,2,z);addPushSurface(x,2,z,.22,2,.22);}
+  }
+
   mineData=MINE_POSITIONS.map(n=>({...n,mined:false}));
-  for(const n of mineData){const g=new T.Group();g.position.set(n.x,0,n.z);worldGroup.add(g);const crystal=addMesh(g,new T.OctahedronGeometry(.72,0),mat(0x8e78ff,.25,0x452a91),0,1,0,1,1.65,1);crystal.rotation.y=.6;for(let j=0;j<3;j++){const c=addMesh(g,new T.OctahedronGeometry(.34,0),mat(0x5edbe3,.3,0x225f72),(j-1)*.52,.47,.12,1,1.6,1);c.rotation.z=(j-1)*.4;}mineMeshes.set(n.id,g);g.visible=currentMode==='sandbox';}
-  if(localAvatar){scene.remove(localAvatar);localAvatar=null;}remoteAvatars.forEach(a=>scene.remove(a));remoteAvatars.clear();makeLocalAvatar();applyRoomLighting(true);
+  for(const n of mineData){
+    const g=new T.Group();g.position.set(n.x,0,n.z);worldGroup.add(g);
+    const crystal=addMesh(g,new T.OctahedronGeometry(.72,0),mat(0x8e78ff,.22,0x6941b5),0,1,0,1,1.75,1);crystal.rotation.y=.6;
+    for(let j=0;j<3;j++){const c=addMesh(g,new T.OctahedronGeometry(.34,0),mat(0x5edbe3,.2,0x225f72),(j-1)*.52,.47,.12,1,1.6,1);c.rotation.z=(j-1)*.4;}
+    mineMeshes.set(n.id,g);g.visible=currentMode==='sandbox';
+  }
+  if(localAvatar){scene.remove(localAvatar);localAvatar=null;}
+  remoteAvatars.forEach(a=>scene.remove(a));remoteAvatars.clear();
+  makeLocalAvatar();applyRoomLighting(true);
+}
+
+function addMonkeyNameTag(g,name){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(8,10,16,.78)';ctx.fillRect(8,12,496,104);
+  ctx.strokeStyle='rgba(182,255,98,.85)';ctx.lineWidth=5;ctx.strokeRect(10,14,492,100);
+  ctx.fillStyle='#f5f7ff';ctx.font='800 38px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(name||'PLAYER').slice(0,20),256,65);
+  const texture=new T.CanvasTexture(canvas),sprite=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+  sprite.position.set(0,2.92,0);sprite.scale.set(2.2,.55,1);g.add(sprite);g.userData.nameTag=sprite;
+}
+
+function makeMonkeyCore(g,furColor,faceColor,accentColor,variant=0){
+  const fur=mat(furColor,.92),face=mat(faceColor,.94),accent=mat(accentColor,.58);
+  const dark=mat(0x17131a,.8),white=mat(0xf4f0e8,.3),pupil=mat(0x101014,.2);
+  const body=addMesh(g,new T.SphereGeometry(.55,16,12),fur,0,1.03,0,1,.98,.78);
+  addMesh(g,new T.SphereGeometry(.44,18,14),fur,0,1.83,.02,1.02,1.05,.94);
+  addMesh(g,new T.SphereGeometry(.29,14,10),face,0,1.65,.34,1,.72,.74);
+  addMesh(g,new T.SphereGeometry(.09,10,8),dark,0,1.78,.57,1,.72,.55);
+  for(const side of [-1,1]){
+    addMesh(g,new T.SphereGeometry(.14,10,8),face,side*.48,1.91,.02,1,1,.7);
+    addMesh(g,new T.SphereGeometry(.115,10,8),white,side*.16,1.98,.39,1,1,.62);
+    addMesh(g,new T.SphereGeometry(.059,10,8),pupil,side*.16,1.98,.477,1,1,.75);
+    const leg=new T.Group();leg.position.set(side*.2,.48,0);g.add(leg);
+    addMesh(leg,new T.CylinderGeometry(.14,.17,.47,8),fur,0,-.12,0);
+    addMesh(leg,new T.SphereGeometry(.2,10,8),face,0,-.34,.1,1,.65,1.25);
+  }
+  const arms=[];
+  for(const side of [-1,1]){
+    const arm=new T.Group();arm.position.set(side*.42,1.37,.02);g.add(arm);
+    addMesh(arm,new T.CylinderGeometry(.14,.17,.93,9),fur,0,-.43,0);
+    addMesh(arm,new T.SphereGeometry(.19,10,8),face,0,-.89,.09,1,.72,1.25);
+    for(let finger=0;finger<3;finger++)addMesh(arm,new T.CylinderGeometry(.035,.045,.18,6),face,(finger-1)*.1,-.99,.2);
+    addMesh(arm,new T.TorusGeometry(.15,.045,6,14),accent,0,-.16,0).rotation.x=Math.PI/2;
+    arms.push(arm);
+  }
+  g.userData.armLeft=arms[0];g.userData.armRight=arms[1];g.userData.body=body;g.userData.isMonkey=true;g.userData.animationPhase=Math.random()*6.28;
+  if(variant%3===1){const band=addMesh(g,new T.TorusGeometry(.43,.055,7,24),accent,0,2.12,.02);band.rotation.x=Math.PI/2;}
+  else if(variant%3===2)addMesh(g,new T.ConeGeometry(.15,.42,6),accent,0,2.38,.02);
 }
 function makeHuman(name,variant=0){
-  const g=new T.Group();const palettes=[0x6b7896,0x8b625a,0x637b69,0x82749c,0x9a805d,0x537b83];const shirt=mat(palettes[variant%palettes.length],.85),skin=mat([0xc58c70,0xd3a18a,0x9d6b53,0xe0b79b][variant%4]),pants=mat(0x242837),shoe=mat(0x11131b),hair=mat([0x17151b,0x3b2921,0x71624c][variant%3]);
-  addMesh(g,new T.CylinderGeometry(.34,.34,.72,10),shirt,0,1.08,0);addMesh(g,new T.SphereGeometry(.26,16,12),skin,0,1.88,0,.9,1.05,.9);addMesh(g,new T.SphereGeometry(.27,12,8),hair,0,2.04,-.035,1,.48,1);
-  const eye=mat(0x101116);addMesh(g,new T.SphereGeometry(.035,8,6),eye,-.09,1.9,.224);addMesh(g,new T.SphereGeometry(.035,8,6),eye,.09,1.9,.224);
-  for(const side of [-1,1]){const arm=addMesh(g,new T.CylinderGeometry(.105,.105,.62,8),shirt,side*.43,1.2,0);arm.rotation.z=side*-.12;const leg=addMesh(g,new T.CylinderGeometry(.13,.13,.68,8),pants,side*.16,.39,0);leg.rotation.z=side*.035;addMesh(g,new T.BoxGeometry(.24,.13,.36),shoe,side*.16,.12,.07);}
-  g.userData.name=name;return g;
+  const palettes=[0x7471a0,0x98715e,0x64876c,0x9278b6,0xb08b5f,0x4e8794,0xa45f71,0x788d8c];
+  const faces=[0xd5a184,0xb97f63,0xe3b79a,0x8c5a45],fur=palettes[Math.abs(variant)%palettes.length],face=faces[Math.abs(variant)%faces.length];
+  const accent=[0xb6ff62,0xffb86b,0x86dfff,0xff8fd1][Math.abs(variant)%4],g=new T.Group();
+  makeMonkeyCore(g,fur,face,accent,variant);addMonkeyNameTag(g,name||'PLAYER');g.userData.name=name||'PLAYER';return g;
 }
 function makeMonster(i){
-  const m=MONSTERS[Math.max(0,Math.min(9,i))],g=new T.Group(),body=mat(m.color,.65),black=mat(0x08090d,.25),glow=mat(0xb6ff62,.25,0x6e9f28),bone=mat(0xc9c3b4,.65);
-  const shape=i%4;
-  addMesh(g,new T.SphereGeometry(.48,16,12),body,0,1.1,0,shape===3?1.3:1,.95,shape===2?1.2:1);
-  addMesh(g,new T.SphereGeometry(.37,16,12),body,0,1.95,.04,shape===1?1.2:.88,1.2,.8);
-  addMesh(g,new T.SphereGeometry(.08,10,8),glow,-.14,2,.34);addMesh(g,new T.SphereGeometry(.08,10,8),glow,.14,2,.34);
-  if(i===0||i===3||i===5||i===8||i===9){for(const s of [-1,1]){const h=addMesh(g,new T.ConeGeometry(.15,.72,7),bone,s*.24,2.47,-.02);h.rotation.z=s*-.25;}}
-  if(i===1||i===5||i===6){addMesh(g,new T.BoxGeometry(.5,.12,.11),black,0,1.75,.34);for(let q=-2;q<=2;q++)addMesh(g,new T.ConeGeometry(.045,.16,5),bone,q*.095,1.67,.39);}
-  if(i===2||i===7){for(let s=-1;s<=1;s+=2){const arm=addMesh(g,new T.CylinderGeometry(.12,.12,.95,8),body,s*.62,1.0,0);arm.rotation.z=s*-.55;}}
-  if(i===8||i===9){for(const s of [-1,1]){const wing=addMesh(g,new T.ConeGeometry(.45,1.65,5),body,s*.64,1.55,-.2,1,1,1);wing.rotation.z=s*-.9;}}
-  if(i===4){for(let j=0;j<7;j++)addMesh(g,new T.BoxGeometry(.12,.12,.12),glow,(Math.random()-.5)*1.3,1+Math.random()*1.5,(Math.random()-.5)*.7);}
-  return g;
+  const m=MONSTERS[Math.max(0,Math.min(9,i))],g=new T.Group(),accent=[0xff4d60,0xb6ff62,0x8cf5d2,0xff9b54][i%4];
+  makeMonkeyCore(g,m.color,i===4?0x101822:0x553b39,accent,i);
+  const dark=mat(0x090b11,.25),bone=mat(0xd8d2c2,.68),glow=mat(accent,.2,accent);
+  addMesh(g,new T.SphereGeometry(.12,10,8),glow,-.16,1.98,.49);addMesh(g,new T.SphereGeometry(.12,10,8),glow,.16,1.98,.49);
+  if(i===0||i===4){const visor=addMesh(g,new T.BoxGeometry(.68,.16,.12),dark,0,1.98,.45);visor.material=mat(i===4?0x152532:0x080a10,.25,i===4?0x174e75:0);}
+  if(i===1||i===5||i===6){addMesh(g,new T.BoxGeometry(.58,.12,.12),dark,0,1.62,.55);for(let q=-2;q<=2;q++)addMesh(g,new T.ConeGeometry(.055,.18,5),bone,q*.105,1.51,.59);}
+  if(i===2||i===7)for(const side of [-1,1]){const vine=addMesh(g,new T.CylinderGeometry(.08,.15,1.25,7),mat(m.color,.9),side*.67,.95,-.02);vine.rotation.z=side*-.42;addMesh(g,new T.ConeGeometry(.13,.36,5),glow,side*.96,.48,0);}
+  if(i===3||i===8||i===9)for(const side of [-1,1]){const horn=addMesh(g,new T.ConeGeometry(.17,.72,7),bone,side*.27,2.42,-.02);horn.rotation.z=side*-.24;}
+  if(i===4)for(let j=0;j<7;j++){const shard=addMesh(g,new T.BoxGeometry(.12,.12,.12),glow,(Math.random()-.5)*1.3,1+Math.random()*1.5,(Math.random()-.5)*.7);shard.rotation.set(Math.random(),Math.random(),Math.random());}
+  addMonkeyNameTag(g,m.name.toUpperCase());g.userData.isMonster=true;g.userData.monsterIndex=i;return g;
+}
+function animateMonkey(g,time){
+  if(!g||!g.userData.isMonkey)return;
+  const wave=Math.sin(time*5+g.userData.animationPhase)*.22;
+  if(g.userData.armLeft)g.userData.armLeft.rotation.x=wave;
+  if(g.userData.armRight)g.userData.armRight.rotation.x=-wave;
+  if(g.userData.body)g.userData.body.position.y=1.03+Math.sin(time*3+g.userData.animationPhase)*.025;
 }
 function makeLocalAvatar(){if(localAvatar)scene.remove(localAvatar);localAvatar=myRole==='monster'&&profile.selectedMonster>=0&&unlockedMonster(profile.selectedMonster)?makeMonster(profile.selectedMonster):myRole==='monster'?makeMonster(0):makeHuman(myName(),0);scene.add(localAvatar);}
 function setLocalAvatar(){makeLocalAvatar();}
@@ -424,7 +590,7 @@ function update(dt){
   networkAccumulator+=dt;if(networkAccumulator>.055){networkAccumulator=0;send('playerState',{x:player.x,y:player.y,z:player.z,yaw});}
   if(Date.now()-lastMinuteXP>60000){lastMinuteXP=Date.now();awardXP(5,'Exploration XP');}
 }
-function animate(){const dt=Math.min(clock.getDelta(),.05);update(dt);uiAccumulator+=dt;if(uiAccumulator>.25){uiAccumulator=0;if(inGame&&room){$('hudTimer').textContent=room.timer?`${room.timer}s`:currentMode==='sandbox'?'FREE ROAM':'LIVE';$('hudMap').textContent=mapLabel(currentMap);$('hudMode').textContent=modeName(currentMode);$('hudRole').textContent=myRole==='monster'?'MONSTER':myRole==='gunner'?`GUNNER · ${ammo} BULLET`:myRole.toUpperCase();}}renderer.render(scene,camera);}
+function animate(){const dt=Math.min(clock.getDelta(),.05);update(dt);if(localAvatar)animateMonkey(localAvatar,clock.elapsedTime);remoteAvatars.forEach(a=>animateMonkey(a,clock.elapsedTime));uiAccumulator+=dt;if(uiAccumulator>.25){uiAccumulator=0;if(inGame&&room){$('hudTimer').textContent=room.timer?`${room.timer}s`:currentMode==='sandbox'?'FREE ROAM':'LIVE';$('hudMap').textContent=mapLabel(currentMap);$('hudMode').textContent=modeName(currentMode);$('hudRole').textContent=myRole==='monster'?'MONSTER':myRole==='gunner'?`GUNNER · ${ammo} BULLET`:myRole.toUpperCase();}}renderer.render(scene,camera);}
 const clock=new T.Clock();buildWorld('Overgrown');renderer.setAnimationLoop(animate);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
