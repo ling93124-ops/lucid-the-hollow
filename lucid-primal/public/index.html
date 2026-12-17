@@ -105,7 +105,8 @@ function makeArena(){
  const board=new THREE.Mesh(new THREE.PlaneGeometry(5.2,3.3),new THREE.MeshBasicMaterial({map:makeTextTexture(['LUCID: PRIMAL','VOTING BOARD','Mode + map voting is live','Use the launcher to create/join a room','Stand on the ground. Push off surfaces to move.']),side:THREE.DoubleSide}));
  board.position.set(0,3.5,-7);scene.add(board);
  // Visible, fixed ground markers help players judge their height.
- addHorrorDecals();\n const ring=new THREE.Mesh(new THREE.RingGeometry(1.2,1.28,48),new THREE.MeshBasicMaterial({color:0xc8ff75,side:THREE.DoubleSide}));
+ addHorrorDecals();
+ const ring=new THREE.Mesh(new THREE.RingGeometry(1.2,1.28,48),new THREE.MeshBasicMaterial({color:0xc8ff75,side:THREE.DoubleSide}));
  ring.rotation.x=-Math.PI/2;ring.position.y=.015;scene.add(ring);
  createVotingTargets();
 }
@@ -229,7 +230,8 @@ function startRenderLoop(){
   if(moveAccumulator>.08&&renderer.xr.isPresenting){
    moveAccumulator=0;const p=camera.getWorldPosition(new THREE.Vector3());send('move',{x:p.x,y:p.y,z:p.z});
   }
-  if(localAvatar&&renderer.xr.isPresenting){const head=camera.getWorldPosition(new THREE.Vector3());localAvatar.position.set(head.x,Math.max(0,head.y-1.55),head.z);const forward=camera.getWorldDirection(new THREE.Vector3());localAvatar.rotation.y=Math.atan2(-forward.x,-forward.z)}\n  renderer.render(scene,camera);
+  if(localAvatar&&renderer.xr.isPresenting){const head=camera.getWorldPosition(new THREE.Vector3());localAvatar.position.set(head.x,Math.max(0,head.y-1.55),head.z);const forward=camera.getWorldDirection(new THREE.Vector3());localAvatar.rotation.y=Math.atan2(-forward.x,-forward.z)}
+  renderer.render(scene,camera);
  });
 }
 async function startVR(){
