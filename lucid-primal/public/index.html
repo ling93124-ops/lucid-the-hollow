@@ -125,8 +125,14 @@ function makeBaboon(color=0x9c6a48){
  const head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),mat);head.position.set(0,1.55,-.03);g.add(head);
  const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshStandardMaterial({color:0x60483e}));muzzle.position.set(0,1.48,-.25);g.add(muzzle);
  for(const side of [-1,1]){
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,4,7),mat);arm.position.set(side*.39,1.02,-.05);arm.rotation.z=side*.45;g.add(arm);
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.35,4,7),mat);leg.position.set(side*.17,.32,0);g.add(leg);
+  // Gorilla-tag-style floating baboon: long arms, no legs.
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.72,5,8),mat);
+  arm.position.set(side*.48,.86,-.02);
+  arm.rotation.z=side*.62;
+  g.add(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),mat);
+  hand.position.set(side*.83,.47,-.02);
+  g.add(hand);
  }
  return g;
 }
