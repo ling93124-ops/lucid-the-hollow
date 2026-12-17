@@ -263,6 +263,12 @@ function syncRoomAvatars(){
  if(!room)return;
  mode=room.mode||mode;map=room.map||map;
  if(!scene)return;
+ const me=getLocalPlayerState();
+ if(me&&camera&&rig){
+  const current=camera.getWorldPosition(new THREE.Vector3());
+  const dx=me.x-current.x,dy=me.y-current.y,dz=me.z-current.z;
+  if(Math.abs(dx)+Math.abs(dy)+Math.abs(dz)<14){rig.position.x+=dx;rig.position.y+=dy;rig.position.z+=dz}
+ }
  room.players.forEach(p=>{if(p.id===selfId)syncLocalAvatar();else makeRemote(p)});
  updateBoard();
 }
