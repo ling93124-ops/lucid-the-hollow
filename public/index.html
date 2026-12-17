@@ -66,6 +66,22 @@ button{font-weight:700}button:focus-visible,input:focus-visible{outline:2px soli
 @media(max-width:850px){#categoryChoices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#mineHud{right:7px;bottom:7px;width:min(310px,calc(100vw - 14px));padding:10px}.mine-inventory{gap:4px}.mine-ore{font-size:8px;padding:5px}}
 
+
+/* Platform modes, wallet, cosmetic store and two-step admin controls. */
+.device-indicator{display:inline-flex;margin-top:12px;padding:6px 10px;border:1px solid rgba(182,255,98,.24);border-radius:8px;color:var(--acid);font-size:9px;letter-spacing:.14em;font-weight:900;background:rgba(182,255,98,.06)}
+.pc-quick-play{border-color:rgba(182,255,98,.42);background:linear-gradient(90deg,rgba(182,255,98,.16),rgba(168,140,255,.16));color:#f4f4ff;font-weight:900}
+.wallet-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.wallet-grid>div{padding:9px 7px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.035);min-width:0}
+.wallet-grid small{display:block;color:var(--muted);font-size:8px;letter-spacing:.09em;font-weight:900}.wallet-grid b{display:block;margin-top:4px;font-size:16px;overflow-wrap:anywhere}
+.wallet-grid>div:nth-child(1) b{color:#b6ff62}.wallet-grid>div:nth-child(2) b{color:#ffcf70}.wallet-grid>div:nth-child(3) b{color:#d8a5ff}
+.cosmetic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cosmetic-card{padding:11px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,#202130,#11121b);display:flex;flex-direction:column;gap:7px}
+.cosmetic-card strong{font-size:12px}.cosmetic-card small{font-size:10px;color:var(--muted);line-height:1.35}.cosmetic-card button{margin-top:auto;font-size:10px}
+.admin-grant-box{padding:12px;margin:12px 0;border:1px solid rgba(182,255,98,.2);border-radius:12px;background:rgba(182,255,98,.035)}
+.grant-row{display:grid;grid-template-columns:1.3fr 1fr .7fr auto;gap:7px;align-items:center}.grant-row select,.grant-row input{min-width:0;background:#090a10;color:white;padding:10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:11px}
+.mobile-block{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 35%,#27213c,#05060a 75%)}
+.mobile-block-card{padding:28px;width:min(520px,100%)}.mobile-block-card h1{font-size:32px;line-height:1.05}.mobile-block-card p{color:#c5c6d3;line-height:1.6}
+@media(max-width:850px){.grant-row{grid-template-columns:1fr 1fr}.cosmetic-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.wallet-grid{grid-template-columns:1fr}.wallet-grid>div{display:flex;justify-content:space-between;align-items:center}.cosmetic-grid{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -73,7 +89,7 @@ button{font-weight:700}button:focus-visible,input:focus-visible{outline:2px soli
   <section id="landing" class="screen">
     <div class="panel landing-card">
       <div>
-        <div class="eyebrow">A multiplayer nightmare playground</div>
+        <div class="eyebrow">A multiplayer nightmare playground</div><div id="deviceIndicator" class="device-indicator">DESKTOP MODE · KEYBOARD + MOUSE</div>
         <div class="brand">LUCID<span>:</span><br>THE HOLLOW</div>
         <p class="tagline">Three ways to play. Ten places to get lost. One rule: don't trust the dark.</p>
         <div class="landing-foot">Be the Monster · Sandbox · WWE / Fight<br>Room-code multiplayer · Player-only matches · Persistent levels</div>
@@ -82,7 +98,7 @@ button{font-weight:700}button:focus-visible,input:focus-visible{outline:2px soli
       <div class="landing-actions">
         <div class="form-label">Your player name</div>
         <input id="playerName" maxlength="18" placeholder="Enter a name" autocomplete="nickname">
-        <button id="createBtn" class="primary wide">CREATE A ROOM</button>
+        <button id="pcQuickPlay" class="wide pc-quick-play">QUICK PLAY · PC SOLO</button><button id="createBtn" class="primary wide">CREATE A ROOM</button>
         <div class="form-label">Join your friends</div>
         <input id="roomCode" maxlength="6" placeholder="6-DIGIT ROOM CODE" style="text-transform:uppercase;letter-spacing:.2em;text-align:center">
         <button id="joinBtn" class="wide">JOIN ROOM</button>
@@ -107,6 +123,11 @@ button{font-weight:700}button:focus-visible,input:focus-visible{outline:2px soli
       <div class="side-box"><div class="side-head">Players in this room</div><div id="roster" class="roster"></div><div class="board-note">Up to 12 players. No AI bots — every opponent is a real person.</div></div>
       <div class="side-box"><div class="side-head">Current vote tally</div><div id="voteTally"></div></div>
       <div class="side-box"><div class="side-head">Your progression</div><div class="progress-num">LVL <span id="boardLevel">1</span></div><div class="progress-track"><div id="boardXpFill" class="progress-fill"></div></div><div id="boardXpText" class="muted" style="font-size:10px">0 / 100 XP</div><div id="questMini"></div></div>
+      <div class="side-box wallet-box"><div class="side-head">Your currencies</div><div class="wallet-grid">
+        <div><small>LUCID COINS</small><b id="lucidCoinsBalance">250</b></div>
+        <div><small>HOLLOW COINS</small><b id="hollowCoinsBalance">250</b></div>
+        <div><small>LUCID DIAMONDS</small><b id="lucidDiamondsBalance">0</b></div>
+      </div></div>
       <div class="side-box"><div class="side-head">Quick guide</div><div class="board-note" style="margin:0">Desktop: WASD move · Drag mouse look · Space jump<br>VR: swing your arms and push off floors, walls and props · Right stick snap-turn<br>E interact / mine · F attack / shoot · G special move<br>Monster modes: survive or hunt. Sandbox: explore and mine. Fight: beat the other player.</div></div>
     </aside>
   </section>
@@ -132,12 +153,24 @@ button{font-weight:700}button:focus-visible,input:focus-visible{outline:2px soli
   </section>
 
 
-  <section id="profilePanel" class="hidden"><div class="panel modal"><div class="modal-head"><div><div class="eyebrow">YOUR NIGHTMARE FILE</div><div class="modal-title">Progress & monster collection</div></div><button class="tiny ghost" data-close="profilePanel">CLOSE</button></div><div class="progress-num">LEVEL <span id="profileLevel">1</span></div><div class="progress-track"><div id="profileXpFill" class="progress-fill"></div></div><div id="profileXpText" class="muted" style="font-size:11px"></div><div class="section-title">Daily quests</div><div id="questList"></div><div class="section-title">Monster collection · one unlock every 10 levels</div><div id="monsterList" class="monster-grid"></div><div class="board-note">Your XP, quests, ores and selected monster are saved on this device. Monster unlocks are at levels 10, 20, 30 … 100.</div></div></section>
+  <section id="profilePanel" class="hidden"><div class="panel modal"><div class="modal-head"><div><div class="eyebrow">YOUR NIGHTMARE FILE</div><div class="modal-title">Progress & monster collection</div></div><button class="tiny ghost" data-close="profilePanel">CLOSE</button></div><div class="progress-num">LEVEL <span id="profileLevel">1</span></div><div class="progress-track"><div id="profileXpFill" class="progress-fill"></div></div><div id="profileXpText" class="muted" style="font-size:11px"></div><div class="section-title">Daily quests</div><div id="questList"></div><div class="section-title">Monster collection · one unlock every 10 levels</div><div id="monsterList" class="monster-grid"></div><div class="section-title">Cosmetic store · Lucid Diamonds</div><div id="cosmeticList" class="cosmetic-grid"></div><div class="board-note">Your XP, quests, ores and selected monster are saved on this device. Monster unlocks are at levels 10, 20, 30 … 100.</div></div></section>
 
-  <section id="adminPanel" class="hidden"><div class="panel modal"><div class="modal-head"><div><div class="eyebrow">RESTRICTED ACCESS</div><div class="modal-title">Global Admin</div></div><button class="tiny ghost" data-close="adminPanel">CLOSE</button></div><div id="adminLoginView"><p class="muted" style="font-size:12px">This key is checked by the game server. Do not put it in the HTML file.</p><div class="form-label">Server admin key</div><input id="adminKey" type="password" placeholder="Enter ADMIN_KEY"><button id="adminLoginBtn" class="primary wide" style="margin-top:9px">AUTHENTICATE</button></div><div id="adminControls" class="hidden"><div class="muted" style="font-size:12px;margin-bottom:12px">Global controls affect every live room managed by this game server.</div><div class="admin-grid"><button id="refreshRooms">REFRESH ROOM LIST</button><button id="endAll" class="danger">END ALL ACTIVE MATCHES</button><button id="resetAll">RETURN ALL ROOMS TO LOBBIES</button><button id="pauseAll">PAUSE ALL ROOMS</button><button id="resumeAll">RESUME ALL ROOMS</button><button id="closeAll" class="danger">CLOSE ALL ROOMS</button></div><div class="section-title">Global announcement</div><div class="row"><input id="announcement" maxlength="180" placeholder="Message for every live room"><button id="sendAnnouncement" class="primary">SEND</button></div><div class="section-title">Set every room's map</div><div class="row"><select id="globalMap" style="flex:1;background:#090a10;color:white;padding:11px;border:1px solid var(--line);border-radius:10px"></select><button id="setGlobalMap">APPLY</button></div><div class="section-title">Set every room's mode</div><div class="row"><select id="globalMode" style="flex:1;background:#090a10;color:white;padding:11px;border:1px solid var(--line);border-radius:10px"></select><button id="setGlobalMode">APPLY</button></div><div class="section-title">Live rooms · <span id="adminRoomCount">0</span></div><div id="adminRoomsList"></div><div class="board-note">This build runs multiple rooms on one central Node server. For multiple separate server machines, a shared database / pub-sub layer is still needed.</div></div><div id="adminMessage" class="board-note"></div></div></section>
+  <section id="adminPanel" class="hidden"><div class="panel modal"><div class="modal-head"><div><div class="eyebrow">RESTRICTED ACCESS</div><div class="modal-title">Global Admin</div></div><button class="tiny ghost" data-close="adminPanel">CLOSE</button></div><div id="adminLoginView"><p class="muted" style="font-size:12px">Admin access requires two separate server secrets. Never put them in the game files.</p><div class="form-label">Step 1 · Admin key</div><input id="adminKey" type="password" placeholder="Enter ADMIN_KEY"><button id="adminLoginBtn" class="primary wide" style="margin-top:9px">VERIFY FIRST KEY</button><div id="adminSecondStep" class="hidden"><div class="form-label" style="margin-top:14px">Step 2 · Confirmation key</div><input id="adminConfirmKey" type="password" placeholder="Enter ADMIN_CONFIRM_KEY"><button id="adminConfirmBtn" class="primary wide" style="margin-top:9px">CONFIRM ADMIN ACCESS</button></div></div><div id="adminControls" class="hidden"><div class="muted" style="font-size:12px;margin-bottom:12px">Global controls affect every live room managed by this game server.</div>
+      <div class="admin-grant-box"><div class="section-title">Give currency to a player</div><div class="grant-row">
+        <select id="grantPlayer"><option value="">Select a player…</option></select>
+        <select id="grantCurrency"><option value="lucidCoins">Lucid Coins</option><option value="hollowCoins">Hollow Coins</option><option value="lucidDiamonds">Lucid Diamonds</option></select>
+        <input id="grantAmount" type="number" min="1" max="1000000000" placeholder="Amount">
+        <button id="grantCurrencyBtn" class="primary">GIVE</button>
+      </div>
+      <div class="section-title">Admin-only cosmetics</div><div class="grant-row">
+        <select id="grantCosmeticPlayer"><option value="">Select a player…</option></select>
+        <select id="grantCosmetic"><option value="admin_stick">Admin Stick</option><option value="admin_badge">Admin Badge</option><option value="admin_gun">Admin Gun</option></select>
+        <button id="grantCosmeticBtn">GRANT COSMETIC</button>
+      </div></div><div class="admin-grid"><button id="refreshRooms">REFRESH ROOM LIST</button><button id="endAll" class="danger">END ALL ACTIVE MATCHES</button><button id="resetAll">RETURN ALL ROOMS TO LOBBIES</button><button id="pauseAll">PAUSE ALL ROOMS</button><button id="resumeAll">RESUME ALL ROOMS</button><button id="closeAll" class="danger">CLOSE ALL ROOMS</button></div><div class="section-title">Global announcement</div><div class="row"><input id="announcement" maxlength="180" placeholder="Message for every live room"><button id="sendAnnouncement" class="primary">SEND</button></div><div class="section-title">Set every room's map</div><div class="row"><select id="globalMap" style="flex:1;background:#090a10;color:white;padding:11px;border:1px solid var(--line);border-radius:10px"></select><button id="setGlobalMap">APPLY</button></div><div class="section-title">Set every room's mode</div><div class="row"><select id="globalMode" style="flex:1;background:#090a10;color:white;padding:11px;border:1px solid var(--line);border-radius:10px"></select><button id="setGlobalMode">APPLY</button></div><div class="section-title">Live rooms · <span id="adminRoomCount">0</span></div><div id="adminRoomsList"></div><div class="board-note">This build runs multiple rooms on one central Node server. For multiple separate server machines, a shared database / pub-sub layer is still needed.</div></div><div id="adminMessage" class="board-note"></div></div></section>
 
   <section id="resultPanel" class="hidden"><div class="panel result-card"><div class="eyebrow">ROUND COMPLETE</div><h2 id="resultTitle">THE HOLLOW WINS</h2><p id="resultText">The dark has settled.</p><div class="row" style="justify-content:center;flex-wrap:wrap;margin-top:18px"><button id="resultBoard" class="primary">BACK TO VOTING BOARD</button><button id="resultLeave" class="ghost">LEAVE ROOM</button></div></div></section>
 </div>
+  <section id="mobileBlock" class="hidden mobile-block"><div class="panel mobile-block-card"><div class="eyebrow">DEVICE NOT SUPPORTED</div><h1>LUCID needs a bigger screen.</h1><p>Phones and ordinary tablets are blocked. Play on a Windows/Mac PC with keyboard and mouse, or use a Meta Quest headset with Quest Browser.</p></div></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
