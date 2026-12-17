@@ -380,8 +380,32 @@ function renderProfileBits(){const d=levelData();['boardLevel','profileLevel','h
   const mini=[['Play a round',profile.quests.rounds||0,1,profile.claimed.rounds],['Mine crystals',profile.quests.mines||0,3,profile.claimed.mines],['Try categories',(profile.quests.categories||[]).length,2,profile.claimed.categories]];
   $('questMini').innerHTML=mini.map(q=>`<div class="quest-mini"><span>${q[0]}</span><b>${q[3]?'DONE':`${Math.min(q[1],q[2])}/${q[2]}`}</b></div>`).join('');
   $('questList').innerHTML=mini.map(q=>`<div class="quest-row"><span>${q[0]}</span><b>${q[3]?'COMPLETE':`${Math.min(q[1],q[2])}/${q[2]}`}</b></div>`).join('');
-  $('monsterList').innerHTML=MONSTERS.map((m,i)=>{const unlocked=unlockedMonster(i);return `<div class="monster-card ${unlocked?'':'locked'} ${profile.selectedMonster===i?'selected':''}"><div><strong>${m.name}</strong><small>${unlocked?m.look:`Unlock at level ${m.level}`}</small></div><button class="tiny ${profile.selectedMonster===i?'primary':''}" data-monster="${i}" ${unlocked?'':'disabled'}>${profile.selectedMonster===i?'SELECTED':unlocked?'SELECT':'LOCKED'}</button></div>`;}).join('');
-  $('monsterList').querySelectorAll('[data-monster]').forEach(b=>b.addEventListener('click',()=>{profile.selectedMonster=Number(b.dataset.monster);saveProfile();renderProfileBits();toast(`${MONSTERS[profile.selectedMonster].name} selected.`);}));
+  $('monsterList').innerHTML=MONSTERS.map((m,i)=>{
+    const unlocked=unlockedMonster(i),price=i+1,canBuy=(miningProfile.lucidDiamonds||0)>=price;
+    const label=profile.selectedMonster===i?'SELECTED':unlocked?'SELECT':canBuy?'UNLOCK · '+price+' ♦':'LOCKED · '+price+' ♦';
+    return `<div class="monster-card ${unlocked?'':'locked'} ${profile.selectedMonster===i?'selected':''}"><div><strong>${m.name}</strong><small>${unlocked?m.look:'Unlock with '+price+' Lucid Diamonds or reach level '+m.level}</small></div><button class="tiny ${profile.selectedMonster===i?'primary':''}" data-monster="${i}" ${(!unlocked&&!canBuy)?'disabled':''}>${label}</button></div>`;
+  }).join('');
+  $('monsterList').querySelectorAll('[data-monster]').forEach(b=>b.addEventListener('click',()=>{
+    const i=Number(b.dataset.monster);
+    if(!unlockedMonster(i)){send('buyMonster',{monsterIndex:i});return;}
+    profile.selectedMonster=i;saveProfile();renderProfileBits();toast(MONSTERS[i].name+' selected.');
+  }));
+  const cosmetics=[
+    {id:'neon_crown',name:'Neon Crown',desc:'A glowing crown for your monkey.',price:3},
+    {id:'void_shades',name:'Void Shades',desc:'Dark glasses with a clean frame.',price:2},
+    {id:'hollow_halo',name:'Hollow Halo',desc:'A floating ring of purple light.',price:5},
+    {id:'crystal_pack',name:'Crystal Backpack',desc:'A backpack packed with strange crystals.',price:4},
+    {id:'gold_chain',name:'Gold Chain',desc:'A shiny chain around your neck.',price:3}
+  ];
+  $('cosmeticList').innerHTML=cosmetics.map(c=>{
+    const owned=(miningProfile.ownedCosmetics||[]).includes(c.id),equipped=miningProfile.selectedCosmetic===c.id;
+    return `<div class="cosmetic-card"><strong>${c.name}</strong><small>${c.desc}<br>${c.price} Lucid Diamonds</small><button data-cosmetic="${c.id}" class="tiny ${equipped?'primary':''}">${equipped?'EQUIPPED':owned?'EQUIP':'BUY'}</button></div>`;
+  }).join('')+`<div class="cosmetic-card"><strong>Unequip cosmetic</strong><small>Remove your currently equipped cosmetic.</small><button data-cosmetic="none" class="tiny">UNEQUIP</button></div>`;
+  $('cosmeticList').querySelectorAll('[data-cosmetic]').forEach(b=>b.addEventListener('click',()=>{
+    const id=b.dataset.cosmetic;
+    if(id==='none'||(miningProfile.ownedCosmetics||[]).includes(id))send('equipCosmetic',{cosmetic:id});
+    else send('buyCosmetic',{cosmetic:id});
+  }));
 }
 function openProfile(){$('profilePanel').classList.remove('hidden');renderProfileBits();}
 
@@ -648,7 +672,38 @@ function animateMonkey(g,time){
   if(g.userData.armRight)g.userData.armRight.rotation.x=-wave;
   if(g.userData.body)g.userData.body.position.y=1.03+Math.sin(time*3+g.userData.animationPhase)*.025;
 }
-function makeLocalAvatar(){if(localAvatar)scene.remove(localAvatar);localAvatar=myRole==='monster'&&profile.selectedMonster>=0&&unlockedMonster(profile.selectedMonster)?makeMonster(profile.selectedMonster):myRole==='monster'?makeMonster(0):makeHuman(myName(),0);scene.add(localAvatar);}
+function applyAvatarCosmetic(avatar,id){
+  if(!avatar)return;
+  if(avatar.userData.cosmeticGroup)avatar.remove(avatar.userData.cosmeticGroup);
+  avatar.userData.cosmeticGroup=null;avatar.userData.cosmeticId=id||'none';
+  if(!id||id==='none')return;
+  const g=new T.Group(),gold=mat(0xffc957,.28,0x76501a),violet=mat(0xc58bff,.22,0x6533aa),dark=mat(0x171a25,.24),silver=mat(0xb9c7d7,.35);
+  if(id==='neon_crown'){
+    const band=addMesh(g,new T.TorusGeometry(.34,.07,8,24),violet,0,2.16,.02);band.rotation.x=Math.PI/2;
+    for(let i=0;i<5;i++){const a=i/5*Math.PI*2;addMesh(g,new T.ConeGeometry(.09,.32,5),gold,Math.cos(a)*.29,2.38,Math.sin(a)*.29);}
+  }else if(id==='hollow_halo'){
+    const halo=addMesh(g,new T.TorusGeometry(.48,.07,8,32),violet,0,2.72,-.03);halo.rotation.x=Math.PI/2;
+  }else if(id==='void_shades'){
+    addMesh(g,new T.BoxGeometry(.78,.15,.13),dark,0,1.98,.49);
+    for(const x of [-.19,.19])addMesh(g,new T.BoxGeometry(.25,.19,.1),silver,x,1.98,.56);
+  }else if(id==='crystal_pack'){
+    addMesh(g,new T.BoxGeometry(.64,.74,.3),dark,0,1.05,-.51);
+    for(let i=0;i<3;i++){const shard=addMesh(g,new T.OctahedronGeometry(.2,0),violet,(i-1)*.19,1.2,-.72);shard.rotation.x=.3*i;}
+  }else if(id==='gold_chain'){
+    const chain=addMesh(g,new T.TorusGeometry(.37,.055,6,24),gold,0,1.52,.04);chain.rotation.x=Math.PI/2;
+  }else if(id==='admin_badge'){
+    addMesh(g,new T.BoxGeometry(.45,.34,.08),gold,0,1.22,.55);
+    addMesh(g,new T.BoxGeometry(.22,.06,.02),dark,0,1.22,.6);
+  }else if(id==='admin_stick'&&avatar.userData.armRight){
+    const stick=addMesh(g,new T.CylinderGeometry(.055,.075,1.35,8),gold,.35,.92,.16);stick.rotation.z=-.42;
+  }else if(id==='admin_gun'&&avatar.userData.armRight){
+    addMesh(g,new T.BoxGeometry(.18,.18,.58),dark,.35,1.05,.17);
+    addMesh(g,new T.BoxGeometry(.13,.25,.16),silver,.35,.84,.05);
+    addMesh(g,new T.BoxGeometry(.08,.07,.4),gold,.35,1.17,.18);
+  }
+  avatar.add(g);avatar.userData.cosmeticGroup=g;
+}
+function makeLocalAvatar(){if(localAvatar)scene.remove(localAvatar);localAvatar=myRole==='monster'&&profile.selectedMonster>=0&&unlockedMonster(profile.selectedMonster)?makeMonster(profile.selectedMonster):myRole==='monster'?makeMonster(0):makeHuman(myName(),0);applyAvatarCosmetic(localAvatar,miningProfile.selectedCosmetic);scene.add(localAvatar);}
 function updateHeldPickaxe(){
   if(!localAvatar?.userData.armRight)return;
   if(localAvatar.userData.pickaxeModel){localAvatar.userData.armRight.remove(localAvatar.userData.pickaxeModel);localAvatar.userData.pickaxeModel=null;}
@@ -663,7 +718,7 @@ function syncRemotePlayers(players){
   if(!players)return;const seen=new Set();
   for(const p of players){if(p.id===myId)continue;seen.add(p.id);let a=remoteAvatars.get(p.id);const monster=!!p.isMonster;const monsterIndex=Number.isInteger(p.monsterIndex)&&p.monsterIndex>=0?p.monsterIndex:0;
     if(!a||!!a.userData.isMonster!==monster||(monster&&a.userData.monsterIndex!==monsterIndex)){if(a)scene.remove(a);a=monster?makeMonster(monsterIndex):makeHuman(p.name,(p.level||1)%6);a.userData.isMonster=monster;a.userData.monsterIndex=monsterIndex;remoteAvatars.set(p.id,a);scene.add(a);}
-    if(p.hasGun&&!a.userData.hasGun)attachGun(a);if(!p.hasGun&&a.userData.gunGroup){a.remove(a.userData.gunGroup);a.userData.gunGroup=null;a.userData.hasGun=false;}
+    if(p.hasGun&&!a.userData.hasGun)attachGun(a);if(!p.hasGun&&a.userData.gunGroup){a.remove(a.userData.gunGroup);a.userData.gunGroup=null;a.userData.hasGun=false;}applyAvatarCosmetic(a,p.mining?.selectedCosmetic||'none');
     a.position.set(p.x||0,p.alive===false?-.35:(p.y||0),p.z||0);a.rotation.y=p.yaw||0;a.rotation.z=p.alive===false?-Math.PI/2:0;a.visible=true;
     if(p.health!=null&&a.userData.health!==p.health){a.userData.health=p.health;}
   }
