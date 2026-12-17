@@ -197,7 +197,7 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
   }
  }
  g.userData.parts={head:headGroup,leftArm:arms.leftArm,rightArm:arms.rightArm};
- g.userData.detached={head:false,leftArm:false,rightArm:false};
+ g.userData.detached={head:false,leftArm:false,rightArm:false};g.userData.stumps={};
  g.userData.role='monster';
  g.userData.monsterIndex=monsterIndex;
  return g;
@@ -227,23 +227,71 @@ function createAvatarFor(p){
 }
 const looseParts=[],bloodParticles=[],bloodMarks=[];
 const heldDetachedParts=[null,null];
-function detachAvatarPart(g,name){
+function bloodOrigin(g,name){
+ const local=name==='head'?new THREE.Vector3(0,1.4,-.02):
+  name==='leftArm'?new THREE.Vector3(-.5,.88,0):
+  name==='rightArm'?new THREE.Vector3(.5,.88,0):new THREE.Vector3(0,1,.0);
+ return g.localToWorld(local);
+}
+function spawnBloodBurst(g,name='body'){
+ if(!g||goreIntensity==='low'&&goreConfig.particles===0)return;
+ const origin=bloodOrigin(g,name),count=goreConfig.particles;
+ for(let i=0;i<count;i++){
+  const radius=.018+Math.random()*.035;
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,6,5),new THREE.MeshBasicMaterial({color:[0x720d18,0x9d1421,0x4c0710][i%3],transparent:true,opacity:.88}));
+  mesh.position.copy(origin);scene.add(mesh);
+  const velocity=new THREE.Vector3((Math.random()-.5)*2.8,.7+Math.random()*2.2,(Math.random()-.5)*2.8);
+  bloodParticles.push({object:mesh,velocity,life:goreConfig.life*(.55+Math.random()*.65),maxLife:goreConfig.life});
+ }
+ if(goreConfig.mark){
+  const mark=new THREE.Mesh(new THREE.CircleGeometry(.18+Math.random()*.16,12),new THREE.MeshBasicMaterial({color:0x510812,transparent:true,opacity:.48,depthWrite:false}));
+  mark.rotation.x=-Math.PI/2;mark.position.set(g.position.x,.018,g.position.z);scene.add(mark);
+  bloodMarks.push({object:mark,life:goreConfig.life+4,maxLife:goreConfig.life+4});
+ }
+}
+function addImpactSocket(g,name){
+ if(!g.userData.stumps)g.userData.stumps={};
+ if(g.userData.stumps[name])return;
+ const stump=new THREE.Mesh(new THREE.SphereGeometry(name==='head'?.12:.105,9,7),new THREE.MeshStandardMaterial({color:0x541019,roughness:1}));
+ stump.position.copy(name==='head'?new THREE.Vector3(0,1.37,-.01):name==='leftArm'?new THREE.Vector3(-.49,.88,-.02):new THREE.Vector3(.49,.88,-.02));
+ stump.scale.set(name==='head'?.9:1,.72,.72);g.add(stump);g.userData.stumps[name]=stump;
+}
+function removeImpactSocket(g,name){
+ const stump=g.userData.stumps?.[name];if(stump){g.remove(stump);stump.geometry.dispose();stump.material.dispose();delete g.userData.stumps[name]}
+}
+function removeLoosePart(ownerId,name){
+ for(let i=looseParts.length-1;i>=0;i--){
+  const item=looseParts[i];
+  if(item.ownerId===ownerId&&item.partName===name){
+   if(item.object.parent)item.object.parent.remove(item.object);
+   looseParts.splice(i,1);
+  }
+ }
+}
+function detachAvatarPart(g,name,ownerId){
  const part=g?.userData.parts?.[name];
  if(!part||!part.parent||g.userData.detached?.[name])return;
  part.updateWorldMatrix(true,true);
- const position=part.getWorldPosition(new THREE.Vector3());
- const quaternion=part.getWorldQuaternion(new THREE.Quaternion());
+ const position=part.getWorldPosition(new THREE.Vector3()),quaternion=part.getWorldQuaternion(new THREE.Quaternion());
  const clone=part.clone(true);part.parent.remove(part);
  clone.position.copy(position);clone.quaternion.copy(quaternion);clone.scale.setScalar(1);
- scene.add(clone);looseParts.push({object:clone,velocity:new THREE.Vector3((Math.random()-.5)*2,2+Math.random()*1.5,(Math.random()-.5)*2),life:4});
- g.userData.detached[name]=true;
+ scene.add(clone);looseParts.push({object:clone,ownerId,partName:name,velocity:new THREE.Vector3((Math.random()-.5)*2,2+Math.random()*1.5,(Math.random()-.5)*2),life:16});
+ g.userData.detached[name]=true;addImpactSocket(g,name);spawnBloodBurst(g,name);
 }
-function syncAvatarCombat(g,p){
+function restoreAvatarPart(g,name,ownerId){
+ const part=g?.userData.parts?.[name];
+ if(part&&!part.parent){g.add(part);g.userData.detached[name]=false}
+ removeImpactSocket(g,name);removeLoosePart(ownerId,name);
+}
+function syncAvatarCombat(g,p,ownerId){
  if(!g||!p)return;
  if(g.userData.wasAlive===false&&p.alive!==false)return false;
  g.visible=p.alive!==false;g.userData.wasAlive=p.alive!==false;
+ if(g.userData.lastHealth!==undefined&&Number(p.health)<g.userData.lastHealth&&p.alive!==false)spawnBloodBurst(g,'body');
+ g.userData.lastHealth=Number(p.health??100);
  for(const name of ['head','leftArm','rightArm']){
-  if(p.parts?.[name]===false)detachAvatarPart(g,name);
+  if(p.parts?.[name]===false)detachAvatarPart(g,name,ownerId);
+  else if(p.parts?.[name]===true&&g.userData.detached?.[name])restoreAvatarPart(g,name,ownerId);
  }
  return true;
 }
@@ -256,7 +304,7 @@ function makeRemote(p){
   g=createAvatarFor({...p,role:desiredRole,selectedMonster:desiredMonster});scene.add(g);remotePlayers.set(p.id,g);
  }
  g.position.set(p.x,Math.max(0,p.y-1.6),p.z);
- syncAvatarCombat(g,p);
+ syncAvatarCombat(g,p,p.id);
 }
 function getLocalPlayerState(){return room?.players?.find(p=>p.id===selfId)||null}
 function syncLocalAvatar(){
@@ -267,7 +315,7 @@ function syncLocalAvatar(){
   if(localAvatar)scene.remove(localAvatar);
   localAvatar=createAvatarFor(p);scene.add(localAvatar);
  }
- syncAvatarCombat(localAvatar,p);
+ syncAvatarCombat(localAvatar,p,selfId);
 }
 function syncRoomAvatars(){
  if(!room)return;
