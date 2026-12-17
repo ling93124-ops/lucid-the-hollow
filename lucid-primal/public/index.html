@@ -64,6 +64,8 @@ function awardPlayXP(dt){
 
 renderRoster();
 const colliders=[],remotePlayers=new Map(),hands=[],boardTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
+const handCombatLast=[new THREE.Vector3(),new THREE.Vector3()],gripWasDown=[false,false],grabStarts=[null,null],lastPunchAt=[0,0];
+let combatHandInitialized=false;
 let velocity=new THREE.Vector3(),grounded=true,handInitialized=false,moveAccumulator=0;
 const clock=new THREE.Clock();
 const tempMatrix=new THREE.Matrix4(),raycaster=new THREE.Raycaster();
@@ -275,8 +277,8 @@ function connectRoom(){
   ws.onopen=()=>ws.send(JSON.stringify({type:$('code').value.trim()?'join':'create',code:$('code').value.trim().toUpperCase(),name:$('player').value,profile}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
    if(m.type==='error'){status(m.message);reject(new Error(m.message));return}
-   if(m.type==='joined'){selfId=m.selfId;room=m.room;if(m.profile){profile={...profile,...m.profile};saveProfile();renderRoster()}status('Room '+room.code+' ready · '+room.players.length+'/12');resolve();return}
-   if(m.type==='room'){room=m.room;setStatusFromRoom();room.players.forEach(makeRemote);return}
+   if(m.type==='joined'){selfId=m.selfId;room=m.room;mode=room.mode||mode;map=room.map||map;if(m.profile){profile={...profile,...m.profile};saveProfile();renderRoster()}status('Room '+room.code+' ready · '+room.players.length+'/12');resolve();return}
+   if(m.type==='room'){room=m.room;setStatusFromRoom();syncRoomAvatars();return}
    if(m.type==='positions'){m.players.forEach(p=>{if(p.id!==selfId)makeRemote(p)})}
   };
   ws.onerror=()=>{status('Multiplayer connection failed. Check the server and try again.');reject(new Error('WebSocket connection failed'))};
@@ -311,15 +313,58 @@ function handleBoardInput(){
    if(hit){
     if(hit.userData.kind==='mode')mode=hit.userData.value;
     if(hit.userData.kind==='map')map=hit.userData.value;
-    if(hit.userData.kind==='mode'&&localAvatar){
-     scene.remove(localAvatar);
-     localAvatar=['sandbox','hide_seek','hunt','bounty','lights_out'].includes(mode)?makeMonsterAvatar(profile.selectedMonster||0):makePlayerAvatar();
-     scene.add(localAvatar);
-    }
     send('vote',{mode,map});updateBoard();
    }
   }
   triggerWasDown[i]=down;
+ });
+}
+function beMonsterRound(){return ['hide_seek','hunt','bounty','lights_out'].includes(room?.mode||mode)}
+function findSurvivorNear(handPos,kind='body'){
+ let best=null,bestDistance=Infinity;
+ for(const p of room?.players||[]){
+  if(p.id===selfId||p.role!=='survivor'||p.alive===false)continue;
+  const g=remotePlayers.get(p.id);if(!g||!g.visible)continue;
+  const candidates=kind==='parts'?['head','leftArm','rightArm'].map(name=>({name,object:g.userData.parts?.[name]})):
+   [{name:'body',object:null}];
+  for(const candidate of candidates){
+   let point;
+   if(candidate.object?.parent)point=candidate.object.getWorldPosition(new THREE.Vector3());
+   else if(kind==='body')point=g.localToWorld(new THREE.Vector3(0,.95,0));
+   else continue;
+   const distance=point.distanceTo(handPos);
+   if(distance<bestDistance){bestDistance=distance;best={player:p,part:candidate.name,distance}}
+  }
+ }
+ return best;
+}
+function handleCombatInput(dt){
+ const session=renderer.xr.getSession(),me=getLocalPlayerState();
+ if(!session)return;
+ if(!combatHandInitialized){hands.forEach((c,i)=>handCombatLast[i].copy(controllerWorldPosition(c)));combatHandInitialized=true;return}
+ hands.forEach((controller,i)=>{
+  const source=session.inputSources[i],buttons=source?.gamepad?.buttons||[];
+  const position=controllerWorldPosition(controller),delta=position.clone().sub(handCombatLast[i]);
+  const speed=delta.length()/Math.max(dt,.001),gripping=!!buttons[1]?.pressed;
+  if(beMonsterRound()&&me?.role==='monster'&&me.alive!==false){
+   if(gripping&&!gripWasDown[i]){
+    const target=findSurvivorNear(position,'parts');
+    grabStarts[i]=target&&target.distance<.72?{targetId:target.player.id,part:target.part,start:position.clone()}:null;
+   }
+   if(!gripping&&gripWasDown[i]){
+    const grab=grabStarts[i];
+    if(grab&&position.distanceTo(grab.start)>.58){
+     const partName=grab.part==='head'?'head':grab.part==='leftArm'?'left_arm':'right_arm';
+     send('attack',{targetId:grab.targetId,action:'rip_'+partName});
+    }
+    grabStarts[i]=null;
+   }
+   if(!gripping&&speed>1.8&&Date.now()-lastPunchAt[i]>520){
+    const target=findSurvivorNear(position,'body');
+    if(target&&target.distance<1.28){send('attack',{targetId:target.player.id,action:'punch'});lastPunchAt[i]=Date.now()}
+   }
+  }else if(!gripping){grabStarts[i]=null}
+  gripWasDown[i]=gripping;handCombatLast[i].copy(position);
  });
 }
 function handPushAndPhysics(dt){
@@ -367,7 +412,7 @@ function handPushAndPhysics(dt){
 function startRenderLoop(){
  renderer.setAnimationLoop((time,frame)=>{
   const dt=Math.min(clock.getDelta(),.04);if(renderer.xr.isPresenting)awardPlayXP(dt);
-  if(renderer.xr.isPresenting){handleBoardInput();handPushAndPhysics(dt)}
+  if(renderer.xr.isPresenting){handleBoardInput();handleCombatInput(dt);handPushAndPhysics(dt);updateLooseParts(dt)}
   moveAccumulator+=dt;
   if(moveAccumulator>.08&&renderer.xr.isPresenting){
    moveAccumulator=0;const p=camera.getWorldPosition(new THREE.Vector3());send('move',{x:p.x,y:p.y,z:p.z});
@@ -392,7 +437,7 @@ async function startVR(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  document.body.innerHTML='';document.body.style.cssText='margin:0;overflow:hidden;background:#000';
  document.body.appendChild(renderer.domElement);
- scene.add(world);makeArena();localAvatar=(['sandbox','hide_seek','hunt','bounty','lights_out'].includes(mode)?makeMonsterAvatar(profile.selectedMonster||0):makePlayerAvatar());scene.add(localAvatar);setupControllers();
+ scene.add(world);makeArena();localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});scene.add(localAvatar);syncLocalAvatar();setupControllers();
  // Camera height is supplied by the headset; the rig itself remains on the ground.
  camera.position.set(0,0,0);rig.position.set(0,0,0);
  try{
