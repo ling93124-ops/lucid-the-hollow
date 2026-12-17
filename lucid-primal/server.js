@@ -93,7 +93,7 @@ wss.on("connection", ws => {
       if (room.players.size >= MAX_PLAYERS) return send(ws, "error", { message: "This room is full (12 players max)." });
       player = {
         id: crypto.randomUUID(), ws, name: safeName(msg.name), profile: profileFor(msg.profile),
-        position: { x: 0, y: 1.6, z: 0 }, vote: { mode: room.mode, map: room.map }, ready: false
+        position: { x: 0, y: 1.6, z: 0 }, lastMoveAt: 0, vote: { mode: room.mode, map: room.map }, ready: false
       };
       if (!room.hostId) room.hostId = player.id;
       player.room = room;
@@ -118,8 +118,12 @@ wss.on("connection", ws => {
       room.map = tally("map", room.map);
       broadcast(room, "room", { room: snapshot(room) });
     } else if (msg.type === "move") {
+      const now = Date.now();
+      if (now - player.lastMoveAt < 30) return; // cap movement updates to ~33 Hz
       const x = Number(msg.x), y = Number(msg.y), z = Number(msg.z);
-      if (![x,y,z].every(Number.isFinite) || Math.abs(x)>500 || Math.abs(y)>100 || Math.abs(z)>500) return;
+      // A grounded VR rig may jump, but cannot report impossible sky-high positions.
+      if (![x,y,z].every(Number.isFinite) || Math.abs(x)>25 || y < 0 || y > 7 || Math.abs(z)>25) return;
+      player.lastMoveAt = now;
       player.position = { x, y, z };
       broadcast(room, "positions", { players: [...room.players.values()].map(p => ({ id:p.id, x:p.position.x, y:p.position.y, z:p.position.z })) });
     } else if (msg.type === "profile") {
