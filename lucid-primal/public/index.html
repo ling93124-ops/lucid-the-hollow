@@ -196,15 +196,18 @@ function handPushAndPhysics(dt){
   const localPos=pos.clone().sub(rig.position);
   const delta=localPos.clone().sub(handLast[i]);
   // The floor is a real contact surface too; the hand must be close to it.
-  let touching=pos.y<.18;
+  // Quest controllers are held above the exact floor plane in normal play.
+  // Use a generous contact band so a natural arm swing can push from the ground.
+  let touching=pos.y<.52;
   for(const collider of colliders){
-   const box=new THREE.Box3().setFromObject(collider).expandByScalar(.14);
+   const box=new THREE.Box3().setFromObject(collider).expandByScalar(.28);
    if(box.containsPoint(pos)){touching=true;break}
   }
   if(touching){
-   if(pos.y<.24){
+   if(pos.y<.58){
+    // Reverse the hand's horizontal travel to propel the body in the opposite direction.
     push.x-=delta.x;push.z-=delta.z;
-    if(delta.y<-.012){if(i===0)leftFloor=true;else rightFloor=true}
+    if(delta.y<-.025){if(i===0)leftFloor=true;else rightFloor=true}
    }else{
     push.addScaledVector(delta,-1);
    }
@@ -224,7 +227,7 @@ function handPushAndPhysics(dt){
 }
 function startRenderLoop(){
  renderer.setAnimationLoop((time,frame)=>{
-  const dt=Math.min(clock.getDelta(),.035);
+  const dt=Math.min(clock.getDelta(),.04);
   if(renderer.xr.isPresenting){handleBoardInput();handPushAndPhysics(dt)}
   moveAccumulator+=dt;
   if(moveAccumulator>.08&&renderer.xr.isPresenting){
@@ -245,7 +248,9 @@ async function startVR(){
  rig=new THREE.Group();scene.add(rig);rig.add(camera);
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
- renderer.xr.enabled=true;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.xr.enabled=true;
+ renderer.xr.setReferenceSpaceType('local-floor');
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  document.body.innerHTML='';document.body.style.cssText='margin:0;overflow:hidden;background:#000';
  document.body.appendChild(renderer.domElement);
  scene.add(world);makeArena();localAvatar=makeBaboon(0x9c6a48);scene.add(localAvatar);setupControllers();
