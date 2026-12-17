@@ -247,7 +247,7 @@ function handleMessage(m){
       currentMode=m.mode;currentMap=m.map;myRole=m.role;ammo=m.ammo||0;if(m.mining)acceptMiningProfile(m.mining);mineData=Array.isArray(m.mineNodes)?m.mineNodes.map(n=>({...n})):[];caveMonsterStates=m.worldMonsters||[];setMiningHealth(m.health||100);bountyTargetName=m.bountyTargetName||'';hideUntil=m.hideUntil||0;if(room)room.dark=!!m.dark;inGame=true;freezeControls=false;isEliminated=false;roundRewarded=false;player.x=m.x||0;player.z=m.z||0;player.y=0;player.vx=0;player.vy=0;player.vz=0;yaw=0;player.yaw=0;resetHandTracking();buildWorld(currentMap);setLocalAvatar();syncCaveMonsters(caveMonsterStates);$('mineHud').classList.toggle('hidden',currentMode!=='solo_mines');renderMiningUI();
       $('board').classList.add('hidden');$('resultPanel').classList.add('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');$('help').classList.remove('hidden');
       awardXP(10,'Match started');updateCategoryQuest(currentMode);setObjective();toast(`Match started: ${modeName(currentMode)} on ${mapLabel(currentMap)}.`);break;
-    case 'returnedToLobby': if(['sandbox','solo_mines'].includes(currentMode)&&!roundRewarded){roundRewarded=true;awardXP(45,'Sandbox session completed');updateQuest('rounds');}inGame=false;freezeControls=false;isEliminated=false;myRole='survivor';bountyTargetName='';$('mineHud').classList.add('hidden');applyRoomLighting(true);showBoard();toast('Back at the voting board.');break;
+    case 'returnedToLobby': if(['sandbox','solo_mines'].includes(currentMode)&&!roundRewarded){roundRewarded=true;awardXP(45,currentMode==='solo_mines'?'Mining expedition completed':'Sandbox session completed');updateQuest('rounds');}inGame=false;freezeControls=false;isEliminated=false;myRole='survivor';bountyTargetName='';$('mineHud').classList.add('hidden');applyRoomLighting(true);showBoard();toast('Back at the voting board.');break;
     case 'roundEnded':
       inGame=false;freezeControls=true;$('mineHud').classList.add('hidden');applyRoomLighting(true);if(!roundRewarded){roundRewarded=true;awardXP(45,'Round completed');updateQuest('rounds');if(m.winner==='survivors'&&myRole!=='monster'||m.winner===myId)awardXP(20,'Victory bonus');}
       $('resultTitle').textContent=m.winner==='monster'?'THE MONSTER WINS':m.winner==='monsters'?'THE CAVE WINS':m.winner==='survivors'?'SURVIVORS WIN':'ROUND COMPLETE';$('resultText').textContent=m.message||'The round has ended.';$('resultPanel').classList.remove('hidden');$('objective').classList.add('hidden');setObjective();break;
@@ -340,11 +340,17 @@ function applyRoomLighting(force=false){
   const dark=!!(inGame&&currentMode==='lights_out'&&room&&room.dark);
   if(!force&&roomDarkApplied===dark)return;
   roomDarkApplied=dark;
-  hemi.intensity=dark ? 0.055 : 1.25;
-  sun.intensity=dark ? 0.012 : 1.1;sun.color.setHex(0xe4e1ff);
-  scene.fog.near=dark?1.4:28;scene.fog.far=dark?11:105;
-  if(dark){scene.background.setHex(0x020308);}
-  else{const info=MAPS.find(m=>m.name===currentMap)||MAPS[0];scene.background.setHex(info.sky);}
+  if(dark){
+    hemi.intensity=.055;sun.intensity=.012;
+    scene.fog.near=1.4;scene.fog.far=11;scene.background.setHex(0x020308);
+  }else if(currentMap==='The Mines'){
+    hemi.intensity=.55;sun.intensity=.28;sun.color.setHex(0xaaa8d4);
+    scene.fog.color.setHex(0x191724);scene.fog.near=30;scene.fog.far=190;scene.background.setHex(0x100f18);
+  }else{
+    hemi.intensity=1.25;sun.intensity=1.1;sun.color.setHex(0xe4e1ff);
+    scene.fog.near=28;scene.fog.far=105;
+    const info=MAPS.find(m=>m.name===currentMap)||MAPS[0];scene.background.setHex(info.sky);scene.fog.color.setHex(info.sky);
+  }
 }
 function addMineSign(text,x,y,z,color='#d8f6c0'){
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
@@ -391,7 +397,7 @@ function buildMineWorld(){
     const base=addMesh(group,new T.DodecahedronGeometry(.8,0),mat(0x4a4650,.95),0,.8,0,1.3,.85,1.1);base.rotation.y=.4;
     for(let i=0;i<(n.ore==='stone'?4:3);i++){const shard=addMesh(group,n.ore==='stone'?new T.DodecahedronGeometry(.32,0):new T.OctahedronGeometry(.38,0),oreMat,(i-1)*.43,1.25+(i%2)*.3,.05+(i%2)*.2,1,1.45,1);shard.rotation.set(.2*i,.5*i,.3*i);}
     const circle=addMesh(group,new T.TorusGeometry(1.15,.055,6,18),oreMat,0,.1,0);circle.rotation.x=Math.PI/2;
-    group.userData.ore=n.ore;mineMeshes.set(n.id,group);group.visible=!n.mined;
+    group.userData.ore=n.ore;mineMeshes.set(n.id,group);group.visible=!n.mined;addPushSurface(n.x,.8,n.z,1.5,1.1,1.5);
   }
   for(let z=150;z>=-210;z-=48){const marker=addMesh(worldGroup,new T.OctahedronGeometry(.5,0),crystalGlow,(z%96===0?-14:14),4,z);marker.rotation.x=.4;marker.rotation.z=.2;}
 }
