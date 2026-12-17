@@ -11,6 +11,7 @@ main{width:min(720px,100%);border:1px solid #435343;background:#101914ed;border-
 p{color:#c3cebf;line-height:1.55}.notice{border:1px solid #667d4b;background:#1a2919;border-radius:14px;padding:14px;margin:20px 0}
 label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{font:inherit;border-radius:10px;padding:12px 14px;border:1px solid #52634c;background:#0b110d;color:#fff}input{width:100%}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}button{cursor:pointer;font-weight:850}button.primary{background:#c8ff75;color:#111a0b;border-color:#c8ff75}button:disabled{opacity:.45;cursor:not-allowed}#status{font-size:13px;color:#c8ff75;min-height:22px;margin-top:14px}.small{font-size:12px;color:#9eab9b}.hidden{display:none!important}
 #roster{margin-top:22px;border-top:1px solid #435343;padding-top:18px}#rosterHead{display:flex;justify-content:space-between;gap:12px;align-items:center}#rosterGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin-top:12px}.monster{padding:11px;text-align:left;background:#17231a;border:1px solid #435343;border-radius:12px;min-height:112px}.monster.selected{border:2px solid #c8ff75;background:#26371f}.monster.locked{opacity:.55}.monster b{display:block;color:#f5f7ed}.monster small{display:block;color:#aab8a3;margin-top:5px;line-height:1.35}.monster .unlock{color:#c8ff75;font-weight:800}#progress{height:8px;background:#29352a;border-radius:9px;overflow:hidden;margin-top:8px}#progressFill{height:100%;width:0;background:#c8ff75}
+.goreSettings{margin-top:16px;padding:12px;border:1px solid #435343;border-radius:12px;background:#0b130e}.goreSettings label{margin:0 0 7px}.goreSettings select{width:100%;font:inherit;padding:10px;border-radius:9px;background:#101914;color:#fff;border:1px solid #52634c}
 </style>
 </head>
 <body>
@@ -22,6 +23,7 @@ label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{
  <label for="player">Baboon name</label><input id="player" maxlength="16" value="Player" autocomplete="nickname">
  <label for="code">Room code (leave blank to create a room)</label><input id="code" maxlength="6" placeholder="6-character code">
  <div class="actions"><button id="enter" class="primary">ENTER VR WORLD</button></div>
+ <section class="goreSettings"><label for="goreIntensity">Combat effects intensity</label><select id="goreIntensity"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High (stylised)</option></select><div class="small">Changes blood particles and impact effects. No realistic anatomical detail.</div></section>
  <section id="roster"><div id="rosterHead"><b>MONSTER ROSTER</b><span id="levelLabel" class="small">LEVEL 1</span></div><div class="small" id="xpLabel">0 / 100 XP to next level</div><div id="progress"><div id="progressFill"></div></div><div id="selectedLabel" class="small" style="margin-top:10px">Selected: Ling Ling</div><div id="rosterGrid"></div></section>
  <div id="status">Checking WebXR support…</div>
  <p class="small">Prototype: monster selection, local XP progression, room codes and VR arena. Progress is currently saved on this device only; full monster abilities and permanent online profiles are still in development.</p>
@@ -36,6 +38,11 @@ let profile={...defaults};
 try{profile={...defaults,...JSON.parse(localStorage.getItem(profileKey)||'{}')}}catch{}
 let renderer,scene,camera,rig,world,ws,room,selfId,localAvatar;
 let mode='sandbox',map='Overgrown Jungle',ready=false,xpClock=0;
+let goreIntensity='high';
+try{goreIntensity=localStorage.getItem('lucidPrimalGore')||'high'}catch{}
+const GORE_CONFIG={low:{particles:4,life:5,mark:false},medium:{particles:9,life:8,mark:true},high:{particles:16,life:12,mark:true}};
+let goreConfig=GORE_CONFIG[goreIntensity]||GORE_CONFIG.high;
+
 const MONSTERS=[["Ling Ling","Banana Blitz","Stun nearby players with a banana burst.",0,10250824],["Shadow Kong","Shadow Dash","Burst forward in a short shadow dash.",10,2698040],["Mossback","Root Trap","Place a temporary root snare.",20,5466946],["Ember","Fire Trail","Leave a brief fiery trail behind you.",30,12144174],["Frostbite","Ice Blast","Release a slowing frost pulse.",40,8178137],["Crystal","Crystal Shield","Raise a short-lived crystal guard.",50,9140681],["Boulder","Ground Slam","Send out a short-range ground shockwave.",60,8484709],["Toxic","Poison Cloud","Create a brief poisonous-looking mist.",70,6986821],["Goldrush","Treasure Sense","Reveal nearby collectible points.",80,12884789],["Hellhound","Infernal Roar","Roar to briefly disrupt nearby players.",90,9318443],["Glitch","Teleport Error","Blink a short distance forward.",100,6060217],["Phantom","Phase Walk","Become briefly translucent.",110,10329017],["Brutus","Power Leap","Perform a stronger forward leap.",120,8409403],["Voltage","Chain Lightning","Send a short-range electric pulse.",130,10394674],["Abyss","Deep Dive","Briefly reduce visibility around you.",140,3165554],["King Kongor","Royal Command","Emit a powerful team-radius roar.",150,10254903],["Nightmare","False Sight","Create a brief decoy silhouette.",160,5780047],["Titan","Unstoppable","Gain a short burst of knockback resistance.",170,7829367],["Voidwalker","Rift Portal","Place a short-lived return marker.",180,4799368],["The Forgotten","Total Darkness","Create a brief darkness pulse.",190,2236455]];
 function saveProfile(){try{localStorage.setItem(profileKey,JSON.stringify(profile))}catch{}}
 function monsterUnlocked(index){return index===0||profile.level>=MONSTERS[index][3]||(profile.ownedMonsters||[]).includes(index)}
@@ -63,6 +70,8 @@ function awardPlayXP(dt){
 }
 
 renderRoster();
+const goreSelect=$('goreIntensity');
+if(goreSelect){goreSelect.value=goreIntensity;goreSelect.addEventListener('change',()=>{goreIntensity=goreSelect.value;goreConfig=GORE_CONFIG[goreIntensity]||GORE_CONFIG.high;try{localStorage.setItem('lucidPrimalGore',goreIntensity)}catch{}})}
 const colliders=[],remotePlayers=new Map(),hands=[],boardTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
 const handCombatLast=[new THREE.Vector3(),new THREE.Vector3()],gripWasDown=[false,false],grabStarts=[null,null],lastPunchAt=[0,0];
 let combatHandInitialized=false;
@@ -216,7 +225,8 @@ function createAvatarFor(p){
  avatar.userData.role=p?.role||'player';
  return avatar;
 }
-const looseParts=[];
+const looseParts=[],bloodParticles=[],bloodMarks=[];
+const heldDetachedParts=[null,null];
 function detachAvatarPart(g,name){
  const part=g?.userData.parts?.[name];
  if(!part||!part.parent||g.userData.detached?.[name])return;
