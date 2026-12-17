@@ -150,40 +150,123 @@ function createVotingTargets(){
 function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
  const info=monsterIndex>=0?MONSTERS[monsterIndex]:null;
  if(info)color=info[4];
- const g=new THREE.Group();
- const mat=new THREE.MeshStandardMaterial({color,roughness:.9});
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.65,5,8),mat);body.position.y=.95;g.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),mat);head.position.set(0,1.55,-.03);g.add(head);
- const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshStandardMaterial({color:0x60483e}));muzzle.position.set(0,1.48,-.25);g.add(muzzle);
- if(monsterIndex>=0){
-  const accent=new THREE.MeshStandardMaterial({color:0xc8ff75,roughness:.7});
-  if([1,9,16,18].includes(monsterIndex)){const hornGeo=new THREE.ConeGeometry(.12,.34,7);for(const side of [-1,1]){const horn=new THREE.Mesh(hornGeo,mat);horn.position.set(side*.18,1.83,-.02);horn.rotation.z=side*-.22;g.add(horn)}}
-  if([5,8,13,18].includes(monsterIndex)){const ring=new THREE.Mesh(new THREE.TorusGeometry(.36,.055,7,18),accent);ring.position.y=1.57;g.add(ring)}
-  if([10,11,14,19].includes(monsterIndex)){const aura=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshBasicMaterial({color:info[4],transparent:true,opacity:.13,wireframe:true}));aura.position.y=1.08;g.add(aura)}
- }
+ const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,roughness:.92});
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.7,5,9),mat);body.position.y=.94;g.add(body);
+ const headGroup=new THREE.Group();headGroup.name='head';headGroup.position.y=0;
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),mat);head.position.set(0,1.55,-.03);headGroup.add(head);
+ const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),new THREE.MeshStandardMaterial({color:0x684a41}));muzzle.position.set(0,1.45,-.27);headGroup.add(muzzle);
  for(const side of [-1,1]){
-  // Gorilla-tag-style floating baboon: long arms, no legs.
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.72,5,8),mat);
-  arm.position.set(side*.48,.86,-.02);
-  arm.rotation.z=side*.62;
-  g.add(arm);
-  const hand=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),mat);
-  hand.position.set(side*.83,.47,-.02);
-  g.add(hand);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.043,8,8),new THREE.MeshStandardMaterial({color:0xffe6bf}));
+  eye.position.set(side*.105,1.61,-.275);headGroup.add(eye);
+  const pupil=new THREE.Mesh(new THREE.SphereGeometry(.02,8,8),new THREE.MeshBasicMaterial({color:0x111111}));
+  pupil.position.set(side*.105,1.61,-.31);headGroup.add(pupil);
+  const ear=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),mat);
+  ear.position.set(side*.28,1.57,-.015);headGroup.add(ear);
  }
+ g.add(headGroup);
+ const arms={};
+ for(const [side,name] of [[-1,'leftArm'],[1,'rightArm']]){
+  const armGroup=new THREE.Group();armGroup.name=name;armGroup.position.set(side*.49,.88,-.02);armGroup.rotation.z=side*.58;
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.145,.72,5,8),mat);arm.position.set(side*.03,-.08,0);armGroup.add(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),mat);hand.position.set(side*.34,-.42,-.01);armGroup.add(hand);
+  g.add(armGroup);arms[name]=armGroup;
+ }
+ if(info){
+  const accent=new THREE.MeshStandardMaterial({color:0xc8ff75,roughness:.7});
+  if([1,9,16,18].includes(monsterIndex)){
+   const hornGeo=new THREE.ConeGeometry(.12,.34,7);
+   for(const side of [-1,1]){const horn=new THREE.Mesh(hornGeo,mat);horn.position.set(side*.18,1.83,-.02);headGroup.add(horn)}
+  }
+  if([5,8,13,18].includes(monsterIndex)){
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(.36,.055,7,18),accent);ring.position.y=1.57;g.add(ring);
+  }
+  if([10,11,14,19].includes(monsterIndex)){
+   const aura=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshBasicMaterial({color:info[4],transparent:true,opacity:.13,wireframe:true}));
+   aura.position.y=1.08;g.add(aura);
+  }
+ }
+ g.userData.parts={head:headGroup,leftArm:arms.leftArm,rightArm:arms.rightArm};
+ g.userData.detached={head:false,leftArm:false,rightArm:false};
+ g.userData.role='monster';
+ g.userData.monsterIndex=monsterIndex;
  return g;
 }
-// Shared base for every player and monster model: deliberately no legs.
-function makePlayerAvatar(color=0x9c6a48){return makeLeglessCharacter(color)}
-function makeMonsterAvatar(index=0){const m=MONSTERS[Math.max(0,Math.min(19,index))];return makeLeglessCharacter(m[4],Math.max(0,Math.min(19,index)))}
+function makePlayerAvatar(){
+ // The standard baboon has a warm fur coat, a pale muzzle, a chest patch and a teal neck band.
+ const g=makeLeglessCharacter(0x98633f,-1);
+ const chest=new THREE.Mesh(new THREE.SphereGeometry(.205,12,10),new THREE.MeshStandardMaterial({color:0xd9c19a,roughness:1}));
+ chest.position.set(0,1.02,-.235);chest.scale.set(1,.95,.42);g.add(chest);
+ const collar=new THREE.Mesh(new THREE.TorusGeometry(.235,.055,8,20),new THREE.MeshStandardMaterial({color:0x3eaaa0,roughness:.8}));
+ collar.position.set(0,1.32,-.02);collar.rotation.x=Math.PI/2;g.add(collar);
+ const browMat=new THREE.MeshStandardMaterial({color:0x50372c});
+ for(const side of [-1,1]){
+  const brow=new THREE.Mesh(new THREE.BoxGeometry(.13,.035,.045),browMat);
+  brow.position.set(side*.105,1.69,-.27);brow.rotation.z=side*-.12;g.add(brow);
+  const wrist=new THREE.Mesh(new THREE.TorusGeometry(.155,.035,6,14),new THREE.MeshStandardMaterial({color:0x3eaaa0}));
+  wrist.position.set(side*.82,.48,-.02);g.add(wrist);
+ }
+ g.userData.role='player';g.userData.monsterIndex=-1;
+ return g;
+}
+function makeMonsterAvatar(index=0){const n=Math.max(0,Math.min(19,index));return makeLeglessCharacter(MONSTERS[n][4],n)}
+function createAvatarFor(p){
+ return p?.role==='monster'?makeMonsterAvatar(p.selectedMonster||0):makePlayerAvatar();
+}
+const looseParts=[];
+function detachAvatarPart(g,name){
+ const part=g?.userData.parts?.[name];
+ if(!part||!part.parent||g.userData.detached?.[name])return;
+ part.updateWorldMatrix(true,true);
+ const position=part.getWorldPosition(new THREE.Vector3());
+ const quaternion=part.getWorldQuaternion(new THREE.Quaternion());
+ const clone=part.clone(true);part.parent.remove(part);
+ clone.position.copy(position);clone.quaternion.copy(quaternion);clone.scale.setScalar(1);
+ scene.add(clone);looseParts.push({object:clone,velocity:new THREE.Vector3((Math.random()-.5)*2,2+Math.random()*1.5,(Math.random()-.5)*2),life:4});
+ g.userData.detached[name]=true;
+}
+function syncAvatarCombat(g,p){
+ if(!g||!p)return;
+ if(g.userData.wasAlive===false&&p.alive!==false)return false;
+ g.visible=p.alive!==false;g.userData.wasAlive=p.alive!==false;
+ for(const name of ['head','leftArm','rightArm']){
+  if(p.parts?.[name]===false)detachAvatarPart(g,name);
+ }
+ return true;
+}
 function makeRemote(p){
- const monsterIndex=Math.max(0,Math.min(19,Number(p.selectedMonster)||0));
+ const desiredRole=p.role||((mode==='sandbox')?'monster':'player');
+ const desiredMonster=desiredRole==='monster'?Math.max(0,Math.min(19,Number(p.selectedMonster)||0)):-1;
  let g=remotePlayers.get(p.id);
- if(!g||g.userData.monsterIndex!==monsterIndex){
+ if(!g||g.userData.role!==desiredRole||(desiredRole==='monster'&&g.userData.monsterIndex!==desiredMonster)||(g.userData.wasAlive===false&&p.alive!==false)){
   if(g)scene.remove(g);
-  g=makeMonsterAvatar(monsterIndex);g.userData.monsterIndex=monsterIndex;scene.add(g);remotePlayers.set(p.id,g);
+  g=createAvatarFor({...p,role:desiredRole,selectedMonster:desiredMonster});scene.add(g);remotePlayers.set(p.id,g);
  }
  g.position.set(p.x,Math.max(0,p.y-1.6),p.z);
+ syncAvatarCombat(g,p);
+}
+function getLocalPlayerState(){return room?.players?.find(p=>p.id===selfId)||null}
+function syncLocalAvatar(){
+ if(!scene)return;
+ const p=getLocalPlayerState();if(!p)return;
+ const desiredRole=p.role||'player';
+ if(!localAvatar||localAvatar.userData.role!==desiredRole||(desiredRole==='monster'&&localAvatar.userData.monsterIndex!==(p.selectedMonster||0))||(localAvatar.userData.wasAlive===false&&p.alive!==false)){
+  if(localAvatar)scene.remove(localAvatar);
+  localAvatar=createAvatarFor(p);scene.add(localAvatar);
+ }
+ syncAvatarCombat(localAvatar,p);
+}
+function syncRoomAvatars(){
+ if(!room)return;
+ mode=room.mode||mode;map=room.map||map;
+ if(scene)room.players.forEach(p=>{if(p.id===selfId)syncLocalAvatar();else makeRemote(p)});
+ updateBoard();
+}
+function updateLooseParts(dt){
+ for(let i=looseParts.length-1;i>=0;i--){
+  const part=looseParts[i];part.life-=dt;part.velocity.y-=6*dt;part.object.position.addScaledVector(part.velocity,dt);
+  part.object.rotation.x+=dt*2.7;part.object.rotation.z+=dt*2.1;
+  if(part.life<=0){scene.remove(part.object);looseParts.splice(i,1)}
+ }
 }
 function setStatusFromRoom(){if(room)status('VR connected · Room '+room.code+' · '+room.players.length+'/12 players')}
 function connectRoom(){
