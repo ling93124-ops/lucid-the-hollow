@@ -34,7 +34,7 @@ let profile={...defaults};
 try{profile={...defaults,...JSON.parse(localStorage.getItem(profileKey)||'{}')}}catch{}
 let renderer,scene,camera,rig,world,ws,room,selfId;
 let mode='sandbox',map='Overgrown Jungle',ready=false;
-const colliders=[],remotePlayers=new Map(),hands=[],handLast=[new THREE.Vector3(),new THREE.Vector3()];
+const colliders=[],remotePlayers=new Map(),hands=[],boardTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
 let velocity=new THREE.Vector3(),grounded=true,handInitialized=false,moveAccumulator=0;
 const clock=new THREE.Clock();
 const tempMatrix=new THREE.Matrix4(),raycaster=new THREE.Raycaster();
