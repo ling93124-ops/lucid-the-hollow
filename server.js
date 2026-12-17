@@ -436,6 +436,7 @@ server.on('upgrade', (req, socket) => {
       if (!room || !p || room.mode !== 'solo_mines') return send(ws, 'miningUpdate', { ok: false, message: 'Enter Solo Mines to use the mining shop.' });
       if (!PICKAXES[id]) return send(ws, 'miningUpdate', { ok: false, message: 'Unknown pickaxe.' });
       if (p.mining.owned[id]) return send(ws, 'miningUpdate', { ok: false, message: 'You already own that pickaxe.', mining: p.mining });
+      if (Math.hypot(p.x, p.z - 188) > 24) return send(ws, 'miningUpdate', { ok: false, message: 'Walk to the Pickaxe Shop at the cave entrance first.', mining: p.mining });
       const price = PICKAXES[id].price;
       if (p.mining.coins < price) return send(ws, 'miningUpdate', { ok: false, message: 'You need ' + (price - p.mining.coins) + ' more coins.', mining: p.mining });
       p.mining.coins -= price; p.mining.owned[id] = true; p.mining.activePickaxe = id;
