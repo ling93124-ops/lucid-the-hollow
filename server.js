@@ -488,7 +488,7 @@ server.on('upgrade', (req, socket) => {
       const price = index + 1;
       if (p.mining.lucidDiamonds < price) return send(ws, 'miningUpdate', { ok: false, message: 'You need ' + (price - p.mining.lucidDiamonds) + ' more Lucid Diamonds.', mining: p.mining });
       p.mining.lucidDiamonds -= price; p.mining.ownedMonsters.push(index);
-      send(ws, 'miningUpdate', { ok: true, message: 'Monster unlocked with Lucid Diamonds!', mining: p.mining });
+      send(ws, 'miningUpdate', { ok: true, message: 'Monster unlocked with Lucid Diamonds!', mining: p.mining, selectedMonster: index });
       broadcastRoomState(room); return;
     }
     if (msg.type === 'buyCosmetic') {
