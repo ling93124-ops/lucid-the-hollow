@@ -56,7 +56,7 @@ function renderRoster(){
 function awardPlayXP(dt){
  xpClock+=dt;if(xpClock<60)return;
  const earned=Math.floor(xpClock/60);xpClock-=earned*60;
- profile.xp+=earned;
+ profile.xp+=earned*10;
  const nextLevel=Math.min(1000,Math.floor(profile.xp/100)+1);
  if(nextLevel>profile.level){profile.level=nextLevel;status('LEVEL UP! You reached level '+profile.level+'!');}
  saveProfile();renderRoster();
@@ -177,7 +177,12 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
 function makePlayerAvatar(color=0x9c6a48){return makeLeglessCharacter(color)}
 function makeMonsterAvatar(color=0x553b66){return makeLeglessCharacter(color)}
 function makeRemote(p){
- let g=remotePlayers.get(p.id);if(!g){g=makeLeglessCharacter(0x8e9c79);scene.add(g);remotePlayers.set(p.id,g)}
+ const monsterIndex=Math.max(0,Math.min(19,Number(p.selectedMonster)||0));
+ let g=remotePlayers.get(p.id);
+ if(!g||g.userData.monsterIndex!==monsterIndex){
+  if(g)scene.remove(g);
+  g=makeMonsterAvatar(monsterIndex);g.userData.monsterIndex=monsterIndex;scene.add(g);remotePlayers.set(p.id,g);
+ }
  g.position.set(p.x,Math.max(0,p.y-1.6),p.z);
 }
 function setStatusFromRoom(){if(room)status('VR connected · Room '+room.code+' · '+room.players.length+'/12 players')}
@@ -223,6 +228,11 @@ function handleBoardInput(){
    if(hit){
     if(hit.userData.kind==='mode')mode=hit.userData.value;
     if(hit.userData.kind==='map')map=hit.userData.value;
+    if(hit.userData.kind==='mode'&&localAvatar){
+     scene.remove(localAvatar);
+     localAvatar=['sandbox','hide_seek','hunt','bounty','lights_out'].includes(mode)?makeMonsterAvatar(profile.selectedMonster||0):makePlayerAvatar();
+     scene.add(localAvatar);
+    }
     send('vote',{mode,map});updateBoard();
    }
   }
