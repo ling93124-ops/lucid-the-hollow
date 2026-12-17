@@ -32,7 +32,7 @@ function snapshot(room) {
   return {
     code: room.code, mode: room.mode, map: room.map,
     players: [...room.players.values()].map(p => ({
-      id: p.id, name: p.name, level: p.profile.level,
+      id: p.id, name: p.name, level: p.profile.level, selectedMonster: p.profile.selectedMonster,
       x: p.position.x, y: p.position.y, z: p.position.z,
       vote: p.vote, ready: p.ready
     }))
@@ -50,6 +50,9 @@ function profileFor(clientData) {
   }
   p.level = Math.max(1, Math.min(1000, Math.floor(Number(clientData?.level) || 1)));
   p.xp = Math.max(0, Math.floor(Number(clientData?.xp) || 0));
+  p.selectedMonster = Math.max(0, Math.min(19, Math.floor(Number(clientData?.selectedMonster) || 0)));
+  const owned = Array.isArray(clientData?.ownedMonsters) ? clientData.ownedMonsters : [0];
+  p.ownedMonsters = [...new Set([0, ...owned.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < 20)])];
   return p;
 }
 
@@ -125,7 +128,7 @@ wss.on("connection", ws => {
       if (![x,y,z].every(Number.isFinite) || Math.abs(x)>25 || y < 0 || y > 7 || Math.abs(z)>25) return;
       player.lastMoveAt = now;
       player.position = { x, y, z };
-      broadcast(room, "positions", { players: [...room.players.values()].map(p => ({ id:p.id, x:p.position.x, y:p.position.y, z:p.position.z })) });
+      broadcast(room, "positions", { players: [...room.players.values()].map(p => ({ id:p.id, x:p.position.x, y:p.position.y, z:p.position.z, selectedMonster:p.profile.selectedMonster, level:p.profile.level })) });
     } else if (msg.type === "profile") {
       // Prototype only: profiles remain client-local until a durable database is connected.
       player.profile = profileFor(msg.profile);
