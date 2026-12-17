@@ -47,6 +47,7 @@ class ClientWebSocket extends EventEmitter {
 
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
+const ADMIN_CONFIRM_KEY = process.env.ADMIN_CONFIRM_KEY || '';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const rooms = new Map();
 const adminSockets = new Set();
@@ -64,6 +65,12 @@ const PICKAXES = {
   diamond: { price: 1200, mines: Object.keys(ORE_VALUES) }
 };
 const CRUSHER_POSITION = { x: 0, z: 218 };
+const COSMETICS = {
+  neon_crown: { price: 3 }, void_shades: { price: 2 }, hollow_halo: { price: 5 },
+  crystal_pack: { price: 4 }, gold_chain: { price: 3 }
+};
+const ADMIN_COSMETICS = new Set(['admin_stick', 'admin_badge', 'admin_gun']);
+const CURRENCY_KEYS = new Set(['lucidCoins', 'hollowCoins', 'lucidDiamonds']);
 
 function send(ws, type, data = {}) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type, ...data }));
@@ -83,6 +90,11 @@ function cleanName(value) {
   const name = String(value || 'Player').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 18);
   return name || 'Player';
 }
+function safeSecretEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const left = Buffer.from(a), right = Buffer.from(b);
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
 function safeNumber(value, fallback = 0, min = -100, max = 100) {
   const n = Number(value);
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
@@ -101,12 +113,20 @@ function mapMineNodes(mode = 'sandbox') {
 }
 function cleanMiningProfile(value) {
   const v = value && typeof value === 'object' ? value : {};
-  const defaults = { coins: 250, activePickaxe: 'none', owned: { stone: false, diamond: false }, inventory: { stone: 0, emerald: 0, ruby: 0, gold: 0, obsidian: 0, purplegold: 0 } };
   const owned = { stone: !!v.owned?.stone, diamond: !!v.owned?.diamond };
   const activePickaxe = ['stone','diamond'].includes(v.activePickaxe) && owned[v.activePickaxe] ? v.activePickaxe : 'none';
   const inventory = {};
   for (const ore of Object.keys(ORE_VALUES)) inventory[ore] = Math.floor(safeNumber(v.inventory?.[ore], 0, 0, 100000));
-  return { coins: Math.floor(safeNumber(v.coins, defaults.coins, 0, 10000000)), activePickaxe, owned, inventory };
+  const ownedMonsters = [...new Set((Array.isArray(v.ownedMonsters) ? v.ownedMonsters : []).map(n => Math.floor(safeNumber(n, -1, 0, 9))).filter(n => n >= 0))];
+  const ownedCosmetics = [...new Set((Array.isArray(v.ownedCosmetics) ? v.ownedCosmetics : []).filter(id => COSMETICS[id] || ADMIN_COSMETICS.has(id)))];
+  const selectedCosmetic = (ownedCosmetics.includes(v.selectedCosmetic) ? v.selectedCosmetic : 'none');
+  return {
+    lucidCoins: Math.floor(safeNumber(v.lucidCoins, 250, 0, 1000000000)),
+    hollowCoins: Math.floor(safeNumber(v.hollowCoins, safeNumber(v.coins, 250, 0, 1000000000), 0, 1000000000)),
+    lucidDiamonds: Math.floor(safeNumber(v.lucidDiamonds, 0, 0, 1000000000)),
+    activePickaxe, owned, inventory, ownedMonsters, ownedCosmetics, selectedCosmetic,
+    roundsPlayed: Math.floor(safeNumber(v.roundsPlayed, 0, 0, 1000000))
+  };
 }
 function publicRoom(room) {
   return {
@@ -133,7 +153,7 @@ function broadcastRoomState(room) {
 function adminRoomList() {
   return [...rooms.values()].map(r => ({
     code: r.code, phase: r.phase, mode: r.mode, map: r.map, players: r.players.size,
-    names: [...r.players.values()].map(p => p.name), users: [...r.players.values()].map(p => ({id:p.id,name:p.name}))
+    names: [...r.players.values()].map(p => p.name), users: [...r.players.values()].map(p => ({id:p.id,name:p.name,roomCode:r.code,mining:p.mining}))
   }));
 }
 function publishAdminRooms() {
@@ -147,6 +167,13 @@ function endRound(room, winner, message) {
   room.resultMessage = message;
   room.endsAt = 0;
   roomSend(room, 'roundEnded', { winner, message, mode: room.mode });
+  for (const p of room.players.values()) {
+    p.mining.lucidCoins += room.mode === 'solo_mines' ? 10 : 25;
+    p.mining.roundsPlayed = (p.mining.roundsPlayed || 0) + 1;
+    let diamondReward = 0;
+    if (p.mining.roundsPlayed % 5 === 0) { p.mining.lucidDiamonds += 1; diamondReward = 1; }
+    send(p.ws, 'currencyUpdate', { mining: p.mining, message: diamondReward ? 'Round reward: +Lucid Coins and +1 Lucid Diamond for 5 completed rounds!' : 'Round reward: Lucid Coins added!' });
+  }
   broadcastRoomState(room);
 }
 function pick(array) { return array[Math.floor(Math.random() * array.length)]; }
@@ -273,7 +300,7 @@ function tickRoom(room, now) {
   }
   if (room.mode === 'solo_mines' && room.worldMonsters?.length) {
     const target = [...room.players.values()].find(p => p.alive);
-    if (target) {
+    if (target && !target.adminZone) {
       const step = Math.min(0.1, Math.max(0.01, (now - (room.monsterAiAt || (now - 100))) / 1000));
       room.monsterAiAt = now;
       for (const monster of room.worldMonsters) {
@@ -328,6 +355,26 @@ server.on('upgrade', (req, socket) => {
     try { msg = JSON.parse(raw.toString()); } catch { return send(ws, 'error', { message: 'Invalid message.' }); }
     if (!msg || typeof msg.type !== 'string') return;
 
+    if (msg.type === 'adminVent') {
+      const room = rooms.get(ws.roomCode), p = room && room.players.get(ws.playerId);
+      if (!ws.isAdmin) return send(ws, 'adminVentResult', { ok: false, message: 'Admin authentication required. The vent stays locked.' });
+      if (!room || !p) return send(ws, 'adminVentResult', { ok: false, message: 'Join a room first.' });
+      if (!p.adminZone) {
+        p.adminReturn = { x: p.x, y: p.y, z: p.z };
+        p.adminZone = true;
+        const x = room.map === 'The Mines' ? 165 : 112;
+        const z = room.map === 'The Mines' ? 165 : 112;
+        p.x = x; p.y = 0; p.z = z;
+        send(ws, 'adminVentResult', { ok: true, inside: true, x, y: 0, z, message: 'MOD VENT OPEN — admin-only area entered.' });
+      } else {
+        const back = p.adminReturn || { x: 0, y: 0, z: 0 };
+        p.adminZone = false; p.adminReturn = null;
+        p.x = back.x; p.y = back.y; p.z = back.z;
+        send(ws, 'adminVentResult', { ok: true, inside: false, x: p.x, y: p.y, z: p.z, message: 'Returned to the main map.' });
+      }
+      roomSend(room, 'playerPositions', { timer: 0, dark: room.dark, paused: !!room.paused, players: [...room.players.values()].map(q => ({ id:q.id, name:q.name, level:q.level, monsterIndex:q.monsterIndex, isMonster:room.mode !== 'lights_out' && q.role === 'monster', hasGun:q.role === 'gunner', x:q.x, y:q.y, z:q.z, yaw:q.yaw, alive:q.alive, health:q.health })), worldMonsters: (room.worldMonsters || []).map(m => ({ id:m.id, name:m.name, monsterIndex:m.monsterIndex, x:m.x, y:m.y, z:m.z, yaw:m.yaw, alive:m.alive })) });
+      return;
+    }
     if (msg.type === 'createRoom') {
       if (ws.roomCode) return send(ws, 'error', { message: 'You are already in a room.' });
       const code = randomCode();
@@ -335,12 +382,12 @@ server.on('upgrade', (req, socket) => {
       const level = Math.floor(safeNumber(msg.level, 1, 1, 1000));
       const monsterIndex = Math.floor(safeNumber(msg.monsterIndex, -1, -1, 9));
       const player = {
-        id, ws, name: cleanName(msg.name), level, monsterIndex: monsterIndex >= 0 && level >= (monsterIndex+1)*10 ? monsterIndex : -1,
+        id, ws, name: cleanName(msg.name), level, monsterIndex: monsterIndex >= 0 && (level >= (monsterIndex+1)*10 || (Array.isArray(msg.mining?.ownedMonsters) && msg.mining.ownedMonsters.includes(monsterIndex))) ? monsterIndex : -1,
         x: 0, y: 0, z: 0, yaw: 0, ready: false, alive: true, health: 100, role: 'survivor',
-        vote: { mode: 'hide_seek', map: 'Overgrown' }, ores: 0, mining: cleanMiningProfile(msg.mining), ammo: 0, hits: 0
+        vote: { mode: MODES.has(msg.mode) ? msg.mode : 'hide_seek', map: msg.mode === 'solo_mines' ? 'The Mines' : 'Overgrown' }, ores: 0, mining: cleanMiningProfile(msg.mining), ammo: 0, hits: 0
       };
       const room = {
-        code, hostId: id, players: new Map([[id, player]]), phase: 'lobby', mode: 'hide_seek', map: 'Overgrown',
+        code, hostId: id, players: new Map([[id, player]]), phase: 'lobby', mode: MODES.has(msg.mode) ? msg.mode : 'hide_seek', map: msg.mode === 'solo_mines' ? 'The Mines' : 'Overgrown',
         endsAt: 0, roundStartedAt: 0, monsterId: null, bountyId: null, dark: false, paused: false, lightChangeAt: 0,
         hideUntil: 0, mineNodes: mapMineNodes('sandbox'), worldMonsters: [], lastVictim: null, winner: null, resultMessage: ''
       };
@@ -398,7 +445,7 @@ server.on('upgrade', (req, socket) => {
       const room = rooms.get(ws.roomCode);
       if (!room || room.hostId !== ws.playerId) return send(ws, 'error', { message: 'Only the room host can reopen the voting board.' });
       room.phase = 'lobby'; room.endsAt = 0; room.monsterId = null; room.bountyId = null; room.dark = false; room.paused = false; room.worldMonsters = []; room.mineNodes = mapMineNodes('sandbox');
-      for (const p of room.players.values()) { p.alive = true; p.health = 100; p.ready = false; p.role = 'survivor'; }
+      for (const p of room.players.values()) { p.alive = true; p.health = 100; p.ready = false; p.role = 'survivor'; p.adminZone = false; p.adminReturn = null; }
       roomSend(room, 'returnedToLobby', {});
       broadcastRoomState(room);
       return;
@@ -407,8 +454,10 @@ server.on('upgrade', (req, socket) => {
       const room = rooms.get(ws.roomCode); const p = room && room.players.get(ws.playerId);
       if (!p || room.paused || !p.alive) return;
       const cave = room.mode === 'solo_mines';
-      p.x = safeNumber(msg.x, p.x, cave ? -196 : -55, cave ? 196 : 55); p.y = safeNumber(msg.y, p.y, 0, 8);
-      p.z = safeNumber(msg.z, p.z, cave ? -246 : -50, cave ? 246 : 50); p.yaw = safeNumber(msg.yaw, p.yaw, -100, 100);
+      const bound = p.adminZone ? 190 : cave ? 196 : 55;
+      const depth = p.adminZone ? 190 : cave ? 246 : 50;
+      p.x = safeNumber(msg.x, p.x, -bound, bound); p.y = safeNumber(msg.y, p.y, 0, 8);
+      p.z = safeNumber(msg.z, p.z, -depth, depth); p.yaw = safeNumber(msg.yaw, p.yaw, -100, 100);
       return;
     }
     if (msg.type === 'mine') {
@@ -431,6 +480,35 @@ server.on('upgrade', (req, socket) => {
       send(ws, 'mineResult', { ok: true, ore: node.ore, xp: 18, message: node.ore.toUpperCase() + ' mined!', mining: p.mining });
       roomSend(room, 'mineChanged', { nodeId: node.id, mined: true }); broadcastRoomState(room); return;
     }
+    if (msg.type === 'buyMonster') {
+      const room = rooms.get(ws.roomCode), p = room && room.players.get(ws.playerId);
+      const index = Math.floor(safeNumber(msg.monsterIndex, -1, 0, 9));
+      if (!p || index < 0) return send(ws, 'miningUpdate', { ok: false, message: 'Choose a valid monster.' });
+      if (p.mining.ownedMonsters.includes(index)) return send(ws, 'miningUpdate', { ok: false, message: 'You already own this monster.', mining: p.mining });
+      const price = index + 1;
+      if (p.mining.lucidDiamonds < price) return send(ws, 'miningUpdate', { ok: false, message: 'You need ' + (price - p.mining.lucidDiamonds) + ' more Lucid Diamonds.', mining: p.mining });
+      p.mining.lucidDiamonds -= price; p.mining.ownedMonsters.push(index);
+      send(ws, 'miningUpdate', { ok: true, message: 'Monster unlocked with Lucid Diamonds!', mining: p.mining });
+      broadcastRoomState(room); return;
+    }
+    if (msg.type === 'buyCosmetic') {
+      const room = rooms.get(ws.roomCode), p = room && room.players.get(ws.playerId), id = String(msg.cosmetic || '');
+      if (!p || !COSMETICS[id]) return send(ws, 'miningUpdate', { ok: false, message: 'Unknown cosmetic.' });
+      if (p.mining.ownedCosmetics.includes(id)) return send(ws, 'miningUpdate', { ok: false, message: 'You already own this cosmetic.', mining: p.mining });
+      const price = COSMETICS[id].price;
+      if (p.mining.lucidDiamonds < price) return send(ws, 'miningUpdate', { ok: false, message: 'You need ' + (price - p.mining.lucidDiamonds) + ' more Lucid Diamonds.', mining: p.mining });
+      p.mining.lucidDiamonds -= price; p.mining.ownedCosmetics.push(id);
+      p.mining.selectedCosmetic = id;
+      send(ws, 'miningUpdate', { ok: true, message: 'Cosmetic unlocked and equipped!', mining: p.mining });
+      broadcastRoomState(room); return;
+    }
+    if (msg.type === 'equipCosmetic') {
+      const room = rooms.get(ws.roomCode), p = room && room.players.get(ws.playerId), id = String(msg.cosmetic || 'none');
+      if (!p || (id !== 'none' && !p.mining.ownedCosmetics.includes(id))) return send(ws, 'miningUpdate', { ok: false, message: 'You do not own that cosmetic.', mining: p?.mining });
+      p.mining.selectedCosmetic = id;
+      send(ws, 'miningUpdate', { ok: true, message: id === 'none' ? 'Cosmetic unequipped.' : 'Cosmetic equipped!', mining: p.mining });
+      broadcastRoomState(room); return;
+    }
     if (msg.type === 'buyPickaxe') {
       const room = rooms.get(ws.roomCode), p = room && room.players.get(ws.playerId), id = String(msg.pickaxe || '');
       if (!room || !p || room.mode !== 'solo_mines') return send(ws, 'miningUpdate', { ok: false, message: 'Enter Solo Mines to use the mining shop.' });
@@ -438,8 +516,8 @@ server.on('upgrade', (req, socket) => {
       if (p.mining.owned[id]) return send(ws, 'miningUpdate', { ok: false, message: 'You already own that pickaxe.', mining: p.mining });
       if (Math.hypot(p.x, p.z - 188) > 24) return send(ws, 'miningUpdate', { ok: false, message: 'Walk to the Pickaxe Shop at the cave entrance first.', mining: p.mining });
       const price = PICKAXES[id].price;
-      if (p.mining.coins < price) return send(ws, 'miningUpdate', { ok: false, message: 'You need ' + (price - p.mining.coins) + ' more coins.', mining: p.mining });
-      p.mining.coins -= price; p.mining.owned[id] = true; p.mining.activePickaxe = id;
+      if (p.mining.hollowCoins < price) return send(ws, 'miningUpdate', { ok: false, message: 'You need ' + (price - p.mining.hollowCoins) + ' more coins.', mining: p.mining });
+      p.mining.hollowCoins -= price; p.mining.owned[id] = true; p.mining.activePickaxe = id;
       send(ws, 'miningUpdate', { ok: true, message: (id === 'stone' ? 'Stone' : 'Diamond') + ' Pickaxe purchased and equipped!', mining: p.mining });
       broadcastRoomState(room); return;
     }
@@ -457,8 +535,8 @@ server.on('upgrade', (req, socket) => {
       let total = 0, count = 0;
       for (const [ore, amount] of Object.entries(p.mining.inventory)) { total += (ORE_VALUES[ore] || 0) * amount; count += amount; p.mining.inventory[ore] = 0; }
       if (!count) return send(ws, 'sellResult', { ok: false, message: 'Your bag is empty. Mine some ores first.', mining: p.mining });
-      p.mining.coins += total;
-      send(ws, 'sellResult', { ok: true, total, count, mining: p.mining, message: 'Crusher sold ' + count + ' ores for ' + total.toLocaleString('en-US') + ' coins!' });
+      p.mining.hollowCoins += total;
+      send(ws, 'sellResult', { ok: true, total, count, mining: p.mining, message: 'Crusher sold ' + count + ' ores for ' + total.toLocaleString('en-US') + ' Hollow Coins!' });
       broadcastRoomState(room); return;
     }
     if (msg.type === 'attack') {
@@ -509,9 +587,18 @@ server.on('upgrade', (req, socket) => {
       ws.adminAttempts++;
       if (!ADMIN_KEY) return send(ws, 'adminAuth', { ok: false, message: 'Global admin is disabled. Set ADMIN_KEY on the server first.' });
       if (ws.adminAttempts > 8) return send(ws, 'adminAuth', { ok: false, message: 'Too many attempts. Reconnect and try later.' });
-      if (typeof msg.key !== 'string' || msg.key.length > 200 || msg.key !== ADMIN_KEY) return send(ws, 'adminAuth', { ok: false, message: 'Incorrect admin key.' });
-      ws.isAdmin = true; adminSockets.add(ws);
-      send(ws, 'adminAuth', { ok: true, message: 'Global admin connected.' });
+      if (!safeSecretEqual(msg.key, ADMIN_KEY)) return send(ws, 'adminAuth', { ok: false, message: 'Incorrect first admin key.' });
+      if (!ADMIN_CONFIRM_KEY) return send(ws, 'adminAuth', { ok: false, message: 'The second admin key is not configured. Add ADMIN_CONFIRM_KEY in Railway Variables.' });
+      ws.adminPendingConfirm = true;
+      return send(ws, 'adminAuth', { ok: false, pending: true, message: 'First check passed. Enter your separate ADMIN_CONFIRM_KEY to unlock admin.' });
+    }
+    if (msg.type === 'adminConfirm') {
+      if (!ws.adminPendingConfirm || !ADMIN_CONFIRM_KEY) return send(ws, 'adminAuth', { ok: false, message: 'Start admin authentication again.' });
+      ws.adminConfirmAttempts = (ws.adminConfirmAttempts || 0) + 1;
+      if (ws.adminConfirmAttempts > 5) { ws.adminPendingConfirm = false; return send(ws, 'adminAuth', { ok: false, message: 'Too many confirmation attempts. Reconnect and try again.' }); }
+      if (!safeSecretEqual(msg.confirmKey, ADMIN_CONFIRM_KEY)) return send(ws, 'adminAuth', { ok: false, pending: true, message: 'Second confirmation key incorrect.' });
+      ws.adminPendingConfirm = false; ws.isAdmin = true; adminSockets.add(ws);
+      send(ws, 'adminAuth', { ok: true, message: 'Two-step global admin confirmed.' });
       return publishAdminRooms();
     }
     if (msg.type === 'adminRefresh') {
@@ -521,6 +608,30 @@ server.on('upgrade', (req, socket) => {
     if (msg.type === 'adminAction') {
       if (!ws.isAdmin) return send(ws, 'adminNotice', { message: 'Admin authentication required.' });
       const action = String(msg.action || '');
+      if (action === 'grantCurrency') {
+        const code = String(msg.code || '').toUpperCase();
+        const room = rooms.get(code);
+        const target = room && room.players.get(String(msg.playerId || ''));
+        const currency = String(msg.currency || '');
+        const amount = Math.floor(safeNumber(msg.amount, 0, 0, 1000000000));
+        if (!target || !CURRENCY_KEYS.has(currency) || amount <= 0) return send(ws, 'adminNotice', { message: 'Choose a player, currency and positive amount.' });
+        target.mining[currency] = Math.min(1000000000, target.mining[currency] + amount);
+        send(target.ws, 'currencyUpdate', { mining: target.mining, message: 'An administrator added ' + amount.toLocaleString('en-US') + ' ' + currency + '.' });
+        broadcastRoomState(room);
+        return send(ws, 'adminNotice', { message: 'Granted ' + amount.toLocaleString('en-US') + ' ' + currency + ' to ' + target.name + '.' });
+      }
+      if (action === 'grantCosmetic') {
+        const code = String(msg.code || '').toUpperCase();
+        const room = rooms.get(code);
+        const target = room && room.players.get(String(msg.playerId || ''));
+        const cosmetic = String(msg.cosmetic || '');
+        if (!target || !ADMIN_COSMETICS.has(cosmetic)) return send(ws, 'adminNotice', { message: 'Choose a player and a valid admin cosmetic.' });
+        if (!target.mining.ownedCosmetics.includes(cosmetic)) target.mining.ownedCosmetics.push(cosmetic);
+        target.mining.selectedCosmetic = cosmetic;
+        send(target.ws, 'currencyUpdate', { mining: target.mining, message: 'Admin cosmetic unlocked: ' + cosmetic.replace('admin_', '').replace('_', ' ') + '.' });
+        broadcastRoomState(room);
+        return send(ws, 'adminNotice', { message: 'Granted ' + cosmetic + ' to ' + target.name + '.' });
+      }
       if (action === 'announce') {
         const announcement = String(msg.message || '').replace(/[<>]/g, '').trim().slice(0, 180);
         if (!announcement) return;
