@@ -366,7 +366,7 @@ function send(type,data={}){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stri
 function updateBoard(){
  const me=getLocalPlayerState();
  const role=me?.role==='monster'?'MONSTER':me?.role==='survivor'?'SURVIVOR':'BABOON';
- const lines=['LUCID: PRIMAL','ROOM '+(room?.code||'OFFLINE'),'MODE: '+mode.toUpperCase(),'ROLE: '+role+' · HP: '+(me?.health??100),'Monster: swing your hands to punch','Grip near an arm/head, pull to detach','Survivor: grip your dropped arm and bring it to your shoulder'];
+ const lines=['LUCID: PRIMAL','ROOM '+(room?.code||'OFFLINE'),'MODE: '+mode.toUpperCase(),'ROLE: '+role+' · HP: '+(me?.health??100),'Monster: swing your hands to punch','Grip near an arm/head, pull to detach','Survivor: grip your dropped arm and bring it to your shoulder','Adjust effects intensity in the launcher before joining'];
  const board=scene?.children.find(o=>o.material?.map);
  if(board){board.material.map.dispose();board.material.map=makeTextTexture(lines);board.material.needsUpdate=true}
 }
@@ -447,13 +447,20 @@ function releaseDetachedPart(controller,index,position,delta){
  controller.remove(item.object);scene.add(item.object);item.object.position.copy(position);item.held=false;
  const socket=partSocketWorld(item.partName);
  if(socket.distanceTo(position)<.82){
-  send('reattach',{part:item.partName});
+  send('reattach',{part:item.partName});pulseController(index,.45,110);
   scene.remove(item.object);
   const at=looseParts.indexOf(item);if(at>=0)looseParts.splice(at,1);
  }else{
   item.velocity.copy(delta).multiplyScalar(3.2);item.velocity.y+=.8;item.life=Math.max(item.life,8);
  }
  heldDetachedParts[index]=null;
+}
+function pulseController(index,intensity=.55,duration=90){
+ try{
+  const actuator=renderer.xr.getSession()?.inputSources?.[index]?.gamepad?.hapticActuators?.[0];
+  const result=actuator?.pulse?.(intensity,duration);
+  if(result&&typeof result.catch==='function')result.catch(()=>{});
+ }catch{}
 }
 function handleCombatInput(dt){
  const session=renderer.xr.getSession(),me=getLocalPlayerState();
@@ -472,13 +479,13 @@ function handleCombatInput(dt){
     const grab=grabStarts[i];
     if(grab&&position.distanceTo(grab.start)>.58){
      const partName=grab.part==='head'?'head':grab.part==='leftArm'?'left_arm':'right_arm';
-     send('attack',{targetId:grab.targetId,action:'rip_'+partName});
+     send('attack',{targetId:grab.targetId,action:'rip_'+partName});pulseController(i,.9,140);
     }
     grabStarts[i]=null;
    }
    if(!gripping&&speed>1.8&&Date.now()-lastPunchAt[i]>520){
     const target=findSurvivorNear(position,'body');
-    if(target&&target.distance<1.28){send('attack',{targetId:target.player.id,action:'punch'});lastPunchAt[i]=Date.now()}
+    if(target&&target.distance<1.28){send('attack',{targetId:target.player.id,action:'punch'});pulseController(i,.62,75);lastPunchAt[i]=Date.now()}
    }
   }else if(beMonsterRound()&&me?.role==='survivor'&&me.alive!==false){
    if(gripping&&!gripWasDown[i])heldDetachedParts[i]=pickupDetachedPart(controller,position,me);
