@@ -51,13 +51,19 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const rooms = new Map();
 const adminSockets = new Set();
 const MAX_PLAYERS = 12;
-const MODES = new Set(['hide_seek', 'hunt', 'bounty', 'lights_out', 'sandbox', 'ufc', 'wwe']);
-const MAPS = new Set(['Overgrown', 'Ash Quarry', 'Frostline', 'Blacksite 09', 'Dune Burial', 'Cinderworks', 'Drowned Ward', 'Hollow Carnival', 'Moon Vault', 'Cathedral Ruins']);
-const MINE_NODES = [
+const MODES = new Set(['hide_seek', 'hunt', 'bounty', 'lights_out', 'sandbox', 'solo_mines', 'ufc', 'wwe']);
+const MAPS = new Set(['Overgrown', 'Ash Quarry', 'Frostline', 'Blacksite 09', 'Dune Burial', 'Cinderworks', 'Drowned Ward', 'Hollow Carnival', 'Moon Vault', 'Cathedral Ruins', 'The Mines']);
+const CRYSTAL_NODES = [
   { id: 0, x: -22, z: -16 }, { id: 1, x: 18, z: -20 }, { id: 2, x: -5, z: 24 },
   { id: 3, x: 27, z: 13 }, { id: 4, x: -31, z: 12 }, { id: 5, x: 7, z: -35 },
   { id: 6, x: -12, z: 3 }, { id: 7, x: 34, z: -4 }
 ];
+const ORE_VALUES = { stone: 8, emerald: 45, ruby: 85, gold: 110, obsidian: 220, purplegold: 1500 };
+const PICKAXES = {
+  stone: { price: 150, mines: ['stone', 'ruby', 'gold'] },
+  diamond: { price: 1200, mines: Object.keys(ORE_VALUES) }
+};
+const CRUSHER_POSITION = { x: 0, z: 218 };
 
 function send(ws, type, data = {}) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type, ...data }));
@@ -81,8 +87,26 @@ function safeNumber(value, fallback = 0, min = -100, max = 100) {
   const n = Number(value);
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
 }
-function mapMineNodes() {
-  return MINE_NODES.map(n => ({ ...n, mined: false }));
+function mapMineNodes(mode = 'sandbox') {
+  if (mode !== 'solo_mines') return CRYSTAL_NODES.map(n => ({ ...n, mined: false }));
+  const nodes = [];
+  const add = (x, z, ore) => nodes.push({ id: nodes.length, x, z, ore, mined: false });
+  const mainOres = ['stone','emerald','stone','ruby','gold','stone','emerald','obsidian','ruby','gold','purplegold'];
+  const mainZ = [-224,-198,-172,-146,-120,-94,-68,-42,-16,10,36,62,88,114,140,166,192];
+  mainZ.forEach((z,i) => { add(-8, z, mainOres[i % mainOres.length]); add(8, z + 8, mainOres[(i + 3) % mainOres.length]); });
+  const branchXs = [-168,-126,-84,-42,42,84,126,168];
+  const branchOres = ['stone','ruby','emerald','gold','obsidian','purplegold','ruby','gold'];
+  branchXs.forEach((x,i) => { add(x, -116, branchOres[i % branchOres.length]); add(x, 96, branchOres[(i + 3) % branchOres.length]); });
+  return nodes;
+}
+function cleanMiningProfile(value) {
+  const v = value && typeof value === 'object' ? value : {};
+  const defaults = { coins: 250, activePickaxe: 'none', owned: { stone: false, diamond: false }, inventory: { stone: 0, emerald: 0, ruby: 0, gold: 0, obsidian: 0, purplegold: 0 } };
+  const owned = { stone: !!v.owned?.stone, diamond: !!v.owned?.diamond };
+  const activePickaxe = ['stone','diamond'].includes(v.activePickaxe) && owned[v.activePickaxe] ? v.activePickaxe : 'none';
+  const inventory = {};
+  for (const ore of Object.keys(ORE_VALUES)) inventory[ore] = Math.floor(safeNumber(v.inventory?.[ore], 0, 0, 100000));
+  return { coins: Math.floor(safeNumber(v.coins, defaults.coins, 0, 10000000)), activePickaxe, owned, inventory };
 }
 function publicRoom(room) {
   return {
@@ -97,9 +121,9 @@ function publicRoom(room) {
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, level: p.level, x: p.x, y: p.y, z: p.z, yaw: p.yaw,
       ready: p.ready, alive: p.alive, health: p.health, vote: p.vote, ores: p.ores,
-      isMonster: room.mode !== 'lights_out' && p.role === 'monster', hasGun: p.role === 'gunner', monsterIndex: p.monsterIndex
+      isMonster: room.mode !== 'lights_out' && p.role === 'monster', hasGun: p.role === 'gunner', monsterIndex: p.monsterIndex, mining: p.mining
     })),
-    mineNodes: room.mineNodes.map(n => ({ id: n.id, mined: n.mined }))
+    mineNodes: room.mineNodes.map(n => ({ ...n })), worldMonsters: (room.worldMonsters || []).map(m => ({ ...m }))
   };
 }
 function broadcastRoomState(room) {
@@ -128,67 +152,54 @@ function endRound(room, winner, message) {
 function pick(array) { return array[Math.floor(Math.random() * array.length)]; }
 function startRound(room) {
   const alivePlayers = [...room.players.values()];
-  if (alivePlayers.length < 2) return false;
-  const modeCounts = new Map();
-  const mapCounts = new Map();
+  const modeCounts = new Map(), mapCounts = new Map();
   for (const p of alivePlayers) {
     const v = p.vote || {};
     if (MODES.has(v.mode)) modeCounts.set(v.mode, (modeCounts.get(v.mode) || 0) + 1);
     if (MAPS.has(v.map)) mapCounts.set(v.map, (mapCounts.get(v.map) || 0) + 1);
   }
-  const host = room.players.get(room.hostId);
-  const hostVote = host && host.vote ? host.vote : {};
+  const host = room.players.get(room.hostId), hostVote = host && host.vote ? host.vote : {};
   const winner = (counts, fallback) => {
     if (!counts.size) return fallback;
     const max = Math.max(...counts.values());
     const tied = [...counts.entries()].filter(([, n]) => n === max).map(([v]) => v);
     return tied.includes(fallback) ? fallback : pick(tied);
   };
-  room.mode = winner(modeCounts, MODES.has(hostVote.mode) ? hostVote.mode : 'hide_seek');
-  room.map = winner(mapCounts, MAPS.has(hostVote.map) ? hostVote.map : 'Overgrown');
-  room.phase = 'playing';
-  room.paused = false;
-  room.roundStartedAt = Date.now();
-  const durations = { hide_seek: 150, hunt: 150, bounty: 120, lights_out: 180, sandbox: 0, ufc: 180, wwe: 180 };
+  const chosenMode = winner(modeCounts, MODES.has(hostVote.mode) ? hostVote.mode : 'hide_seek');
+  if (chosenMode === 'solo_mines' ? alivePlayers.length !== 1 : alivePlayers.length < 2) return false;
+  room.mode = chosenMode;
+  room.map = room.mode === 'solo_mines' ? 'The Mines' : winner(mapCounts, MAPS.has(hostVote.map) ? hostVote.map : 'Overgrown');
+  room.phase = 'playing'; room.paused = false; room.roundStartedAt = Date.now();
+  const durations = { hide_seek: 150, hunt: 150, bounty: 120, lights_out: 180, sandbox: 0, solo_mines: 0, ufc: 180, wwe: 180 };
   room.endsAt = durations[room.mode] ? Date.now() + durations[room.mode] * 1000 : 0;
-  room.dark = room.mode === 'lights_out';
-  // Lights Out begins dark. The lights only come on after the monster gets a kill.
-  room.lightChangeAt = 0;
+  room.dark = room.mode === 'lights_out'; room.lightChangeAt = 0;
   room.hideUntil = room.mode === 'hide_seek' ? Date.now() + 18000 : 0;
+  room.worldMonsters = [];
   room.players.forEach(p => {
-    p.x = safeNumber((Math.random() - 0.5) * 28, 0, -40, 40);
+    p.x = room.mode === 'solo_mines' ? 0 : safeNumber((Math.random() - 0.5) * 28, 0, -40, 40);
     p.y = 0;
-    p.z = safeNumber((Math.random() - 0.5) * 28, 0, -40, 40);
+    p.z = room.mode === 'solo_mines' ? 198 : safeNumber((Math.random() - 0.5) * 28, 0, -40, 40);
     p.health = 100; p.alive = true; p.ready = false; p.ores = 0;
     p.role = 'survivor'; p.ammo = 1; p.hits = 0;
   });
-  room.mineNodes = mapMineNodes();
+  room.mineNodes = mapMineNodes(room.mode); room.monsterId = null; room.bountyId = null;
   if (room.mode === 'hide_seek' || room.mode === 'hunt' || room.mode === 'bounty' || room.mode === 'lights_out') {
-    const monster = pick(alivePlayers);
-    monster.role = 'monster';
-    room.monsterId = monster.id;
-    room.bountyId = null;
-    if (room.mode === 'bounty') {
-      const target = pick(alivePlayers.filter(p => p.id !== monster.id));
-      target.role = 'bounty';
-      room.bountyId = target.id;
-    }
-    if (room.mode === 'lights_out') {
-      const gunner = pick(alivePlayers.filter(p => p.id !== monster.id));
-      gunner.role = 'gunner';
-      gunner.ammo = 1;
-    }
-  } else {
-    room.monsterId = null; room.bountyId = null;
+    const monster = pick(alivePlayers); monster.role = 'monster'; room.monsterId = monster.id;
+    if (room.mode === 'bounty') { const target = pick(alivePlayers.filter(p => p.id !== monster.id)); target.role = 'bounty'; room.bountyId = target.id; }
+    if (room.mode === 'lights_out') { const gunner = pick(alivePlayers.filter(p => p.id !== monster.id)); gunner.role = 'gunner'; gunner.ammo = 1; }
+  } else if (room.mode === 'solo_mines') {
+    room.worldMonsters = [
+      { id: 'mine-stalker-1', name: 'TUNNEL STALKER', monsterIndex: 0, x: -18, y: 0, z: -72, yaw: 0, alive: true, speed: 2.6, lastAttack: 0 },
+      { id: 'mine-stalker-2', name: 'THE DEEP ONE', monsterIndex: 5, x: 18, y: 0, z: -186, yaw: Math.PI, alive: true, speed: 3.15, lastAttack: 0 }
+    ];
   }
   for (const p of alivePlayers) send(p.ws, 'roundStarted', {
     mode: room.mode, map: room.map, duration: durations[room.mode], role: p.role,
-    hideUntil: room.hideUntil, dark: room.dark, ammo: p.ammo || 0, x: p.x, z: p.z,
+    hideUntil: room.hideUntil, dark: room.dark, ammo: p.ammo || 0, x: p.x, z: p.z, health: p.health,
     bountyTargetName: room.bountyId ? room.players.get(room.bountyId)?.name : null,
-    mineNodes: room.mineNodes.map(n => ({ id: n.id, x: n.x, z: n.z, mined: n.mined }))
+    mineNodes: room.mineNodes.map(n => ({ ...n })), worldMonsters: room.worldMonsters.map(m => ({ ...m })), mining: p.mining
   });
-  broadcastRoomState(room);
-  return true;
+  broadcastRoomState(room); return true;
 }
 function removePlayer(room, playerId, reason = 'left') {
   const p = room.players.get(playerId);
@@ -229,7 +240,7 @@ function eliminate(room, player, reason) {
 function tickRoom(room, now) {
   if (room.phase === 'playing' && now - (room.lastPositionsAt || 0) >= 100) {
     room.lastPositionsAt = now;
-    roomSend(room, 'playerPositions', { timer: room.endsAt ? Math.max(0, Math.ceil((room.endsAt-now)/1000)) : 0, dark: room.dark, paused: !!room.paused, players: [...room.players.values()].map(p => ({ id:p.id, name:p.name, level:p.level, monsterIndex:p.monsterIndex, isMonster:room.mode !== 'lights_out' && p.role === 'monster', hasGun:p.role === 'gunner', x:p.x, y:p.y, z:p.z, yaw:p.yaw, alive:p.alive, health:p.health })) });
+    roomSend(room, 'playerPositions', { timer: room.endsAt ? Math.max(0, Math.ceil((room.endsAt-now)/1000)) : 0, dark: room.dark, paused: !!room.paused, players: [...room.players.values()].map(p => ({ id:p.id, name:p.name, level:p.level, monsterIndex:p.monsterIndex, isMonster:room.mode !== 'lights_out' && p.role === 'monster', hasGun:p.role === 'gunner', x:p.x, y:p.y, z:p.z, yaw:p.yaw, alive:p.alive, health:p.health })), worldMonsters: (room.worldMonsters || []).map(m => ({ id:m.id, name:m.name, monsterIndex:m.monsterIndex, x:m.x, y:m.y, z:m.z, yaw:m.yaw, alive:m.alive })) });
   }
   if (room.phase !== 'playing' || room.paused) return;
   if (room.mode === 'hide_seek' || room.mode === 'hunt' || room.mode === 'bounty' || room.mode === 'lights_out') {
@@ -258,6 +269,25 @@ function tickRoom(room, now) {
       room.lightChangeAt = 0;
       roomSend(room, 'lightsChanged', { dark: true, message: 'LIGHTS OUT — RUN. The monster is hunting again.' });
       room.lastVictim = null;
+    }
+  }
+  if (room.mode === 'solo_mines' && room.worldMonsters?.length) {
+    const target = [...room.players.values()].find(p => p.alive);
+    if (target) {
+      const step = Math.min(0.1, Math.max(0.01, (now - (room.monsterAiAt || (now - 100))) / 1000));
+      room.monsterAiAt = now;
+      for (const monster of room.worldMonsters) {
+        if (!monster.alive) continue;
+        const dx = target.x - monster.x, dz = target.z - monster.z, distance = Math.hypot(dx, dz) || 1;
+        monster.yaw = Math.atan2(dx, dz);
+        if (distance > 1.9) { const move = monster.speed * step; monster.x += dx / distance * move; monster.z += dz / distance * move; }
+        else if (now - monster.lastAttack > 1450) {
+          monster.lastAttack = now; target.health = Math.max(0, target.health - 18);
+          send(target.ws, 'playerDamaged', { health: target.health, damage: 18, monster: monster.name, message: monster.name + ' hit you!' });
+          broadcastRoomState(room);
+          if (target.health <= 0) { target.alive = false; endRound(room, 'monsters', 'The cave monsters caught you. Your expedition is over.'); break; }
+        }
+      }
     }
   }
   if (room.endsAt && now >= room.endsAt) {
@@ -307,12 +337,12 @@ server.on('upgrade', (req, socket) => {
       const player = {
         id, ws, name: cleanName(msg.name), level, monsterIndex: monsterIndex >= 0 && level >= (monsterIndex+1)*10 ? monsterIndex : -1,
         x: 0, y: 0, z: 0, yaw: 0, ready: false, alive: true, health: 100, role: 'survivor',
-        vote: { mode: 'hide_seek', map: 'Overgrown' }, ores: 0, ammo: 0, hits: 0
+        vote: { mode: 'hide_seek', map: 'Overgrown' }, ores: 0, mining: cleanMiningProfile(msg.mining), ammo: 0, hits: 0
       };
       const room = {
         code, hostId: id, players: new Map([[id, player]]), phase: 'lobby', mode: 'hide_seek', map: 'Overgrown',
         endsAt: 0, roundStartedAt: 0, monsterId: null, bountyId: null, dark: false, paused: false, lightChangeAt: 0,
-        hideUntil: 0, mineNodes: mapMineNodes(), lastVictim: null, winner: null, resultMessage: ''
+        hideUntil: 0, mineNodes: mapMineNodes('sandbox'), worldMonsters: [], lastVictim: null, winner: null, resultMessage: ''
       };
       rooms.set(code, room); ws.roomCode = code; ws.playerId = id;
       send(ws, 'roomJoined', { playerId: id, isHost: true, room: publicRoom(room) });
@@ -376,20 +406,59 @@ server.on('upgrade', (req, socket) => {
     if (msg.type === 'playerState') {
       const room = rooms.get(ws.roomCode); const p = room && room.players.get(ws.playerId);
       if (!p || room.paused || !p.alive) return;
-      p.x = safeNumber(msg.x, p.x, -55, 55); p.y = safeNumber(msg.y, p.y, 0, 8);
-      p.z = safeNumber(msg.z, p.z, -50, 50); p.yaw = safeNumber(msg.yaw, p.yaw, -100, 100);
+      const cave = room.mode === 'solo_mines';
+      p.x = safeNumber(msg.x, p.x, cave ? -196 : -55, cave ? 196 : 55); p.y = safeNumber(msg.y, p.y, 0, 8);
+      p.z = safeNumber(msg.z, p.z, cave ? -246 : -50, cave ? 246 : 50); p.yaw = safeNumber(msg.yaw, p.yaw, -100, 100);
       return;
     }
     if (msg.type === 'mine') {
       const room = rooms.get(ws.roomCode); const p = room && room.players.get(ws.playerId);
-      if (!room || !p || room.phase !== 'playing' || room.mode !== 'sandbox') return;
+      if (!room || !p || room.phase !== 'playing') return;
+      if (room.mode === 'sandbox') {
+        const node = room.mineNodes.find(n => n.id === Number(msg.nodeId));
+        if (!node || node.mined || Math.hypot(node.x - p.x, node.z - p.z) > 3.2) return send(ws, 'mineResult', { ok: false, message: 'Move closer to an unmined crystal.' });
+        node.mined = true; p.ores += 1;
+        send(ws, 'mineResult', { ok: true, ores: p.ores, xp: 12, message: 'Crystal mined! +12 XP' });
+        roomSend(room, 'mineChanged', { nodeId: node.id, mined: true }); broadcastRoomState(room); return;
+      }
+      if (room.mode !== 'solo_mines') return;
       const node = room.mineNodes.find(n => n.id === Number(msg.nodeId));
-      if (!node || node.mined || Math.hypot(node.x - p.x, node.z - p.z) > 3.2) return send(ws, 'mineResult', { ok: false, message: 'Move closer to an unmined crystal.' });
-      node.mined = true; p.ores += 1;
-      send(ws, 'mineResult', { ok: true, ores: p.ores, xp: 12, message: 'Crystal mined! +12 XP' });
-      roomSend(room, 'mineChanged', { nodeId: node.id, mined: true });
-      broadcastRoomState(room);
-      return;
+      if (!node || node.mined || Math.hypot(node.x - p.x, node.z - p.z) > 5.2) return send(ws, 'mineResult', { ok: false, message: 'Move closer to an untouched ore deposit.' });
+      const tool = PICKAXES[p.mining.activePickaxe];
+      if (!tool || !p.mining.owned[p.mining.activePickaxe]) return send(ws, 'mineResult', { ok: false, message: 'Buy and equip a pickaxe at the entrance shop first.' });
+      if (!tool.mines.includes(node.ore)) return send(ws, 'mineResult', { ok: false, message: 'Your Stone Pickaxe cannot mine this ore. You need a Diamond Pickaxe.' });
+      node.mined = true; p.mining.inventory[node.ore] = (p.mining.inventory[node.ore] || 0) + 1;
+      send(ws, 'mineResult', { ok: true, ore: node.ore, xp: 18, message: node.ore.toUpperCase() + ' mined!', mining: p.mining });
+      roomSend(room, 'mineChanged', { nodeId: node.id, mined: true }); broadcastRoomState(room); return;
+    }
+    if (msg.type === 'buyPickaxe') {
+      const room = rooms.get(ws.roomCode), p = room && room.players.get(ws.playerId), id = String(msg.pickaxe || '');
+      if (!room || !p || room.mode !== 'solo_mines') return send(ws, 'miningUpdate', { ok: false, message: 'Enter Solo Mines to use the mining shop.' });
+      if (!PICKAXES[id]) return send(ws, 'miningUpdate', { ok: false, message: 'Unknown pickaxe.' });
+      if (p.mining.owned[id]) return send(ws, 'miningUpdate', { ok: false, message: 'You already own that pickaxe.', mining: p.mining });
+      const price = PICKAXES[id].price;
+      if (p.mining.coins < price) return send(ws, 'miningUpdate', { ok: false, message: 'You need ' + (price - p.mining.coins) + ' more coins.', mining: p.mining });
+      p.mining.coins -= price; p.mining.owned[id] = true; p.mining.activePickaxe = id;
+      send(ws, 'miningUpdate', { ok: true, message: (id === 'stone' ? 'Stone' : 'Diamond') + ' Pickaxe purchased and equipped!', mining: p.mining });
+      broadcastRoomState(room); return;
+    }
+    if (msg.type === 'equipPickaxe') {
+      const room = rooms.get(ws.roomCode), p = room && room.players.get(ws.playerId), id = String(msg.pickaxe || '');
+      if (!room || !p || room.mode !== 'solo_mines' || !PICKAXES[id] || !p.mining.owned[id]) return send(ws, 'miningUpdate', { ok: false, message: 'You do not own that pickaxe.', mining: p?.mining });
+      p.mining.activePickaxe = id;
+      send(ws, 'miningUpdate', { ok: true, message: (id === 'stone' ? 'Stone' : 'Diamond') + ' Pickaxe equipped.', mining: p.mining });
+      broadcastRoomState(room); return;
+    }
+    if (msg.type === 'sellOres') {
+      const room = rooms.get(ws.roomCode), p = room && room.players.get(ws.playerId);
+      if (!room || !p || room.phase !== 'playing' || room.mode !== 'solo_mines') return send(ws, 'sellResult', { ok: false, message: 'Open the crusher during a Solo Mines run.' });
+      if (Math.hypot(p.x - CRUSHER_POSITION.x, p.z - CRUSHER_POSITION.z) > 12) return send(ws, 'sellResult', { ok: false, message: 'Walk to the Ore Crusher at the cave entrance to sell.' });
+      let total = 0, count = 0;
+      for (const [ore, amount] of Object.entries(p.mining.inventory)) { total += (ORE_VALUES[ore] || 0) * amount; count += amount; p.mining.inventory[ore] = 0; }
+      if (!count) return send(ws, 'sellResult', { ok: false, message: 'Your bag is empty. Mine some ores first.', mining: p.mining });
+      p.mining.coins += total;
+      send(ws, 'sellResult', { ok: true, total, count, mining: p.mining, message: 'Crusher sold ' + count + ' ores for ' + total.toLocaleString('en-US') + ' coins!' });
+      broadcastRoomState(room); return;
     }
     if (msg.type === 'attack') {
       const room = rooms.get(ws.roomCode); const attacker = room && room.players.get(ws.playerId);
