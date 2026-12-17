@@ -313,7 +313,7 @@ function handleMessage(m){
       room=m.room;syncRoom(room);applyRoomLighting();if(room.phase==='lobby'&&!inGame){if(renderer.xr.isPresenting)showVRLobby();else showBoard();}break;
     case 'playerPositions': if(room){room.timer=m.timer||0;room.dark=!!m.dark;room.paused=!!m.paused;}applyRoomLighting();if(m.paused!==undefined)freezeControls=!!m.paused||isEliminated;syncRemotePlayers(m.players||[]);syncCaveMonsters(m.worldMonsters||[]);if(inGame)$('hudTimer').textContent=room?.timer?`${room.timer}s`:currentMode==='sandbox'?'FREE ROAM':'LIVE';break;
     case 'roundStarted':
-      currentMode=m.mode;currentMap=m.map;myRole=m.role;ammo=m.ammo||0;inAdminZone=false;if(adminPrivateGroup)adminPrivateGroup.visible=false;if(m.mining)acceptMiningProfile(m.mining);mineData=Array.isArray(m.mineNodes)?m.mineNodes.map(n=>({...n})):[];caveMonsterStates=m.worldMonsters||[];setMiningHealth(m.health||100);bountyTargetName=m.bountyTargetName||'';hideUntil=m.hideUntil||0;if(room)room.dark=!!m.dark;inGame=true;freezeControls=false;isEliminated=false;roundRewarded=false;player.x=m.x||0;player.z=m.z||0;player.y=0;player.vx=0;player.vy=0;player.vz=0;yaw=0;player.yaw=0;resetHandTracking();hideVRLobby();buildWorld(currentMap);setLocalAvatar();syncCaveMonsters(caveMonsterStates);$('mineHud').classList.toggle('hidden',currentMode!=='solo_mines');renderMiningUI();
+      currentMode=m.mode;currentMap=m.mode==='solo_mines'?'The Mines':(m.map||'Overgrown');myRole=m.role;ammo=m.ammo||0;inAdminZone=false;if(adminPrivateGroup)adminPrivateGroup.visible=false;if(m.mining)acceptMiningProfile(m.mining);mineData=Array.isArray(m.mineNodes)?m.mineNodes.map(n=>({...n})):[];caveMonsterStates=m.worldMonsters||[];setMiningHealth(m.health||100);bountyTargetName=m.bountyTargetName||'';hideUntil=m.hideUntil||0;if(room)room.dark=!!m.dark;inGame=true;freezeControls=false;isEliminated=false;roundRewarded=false;player.x=m.x||0;player.z=m.z||0;player.y=0;player.vx=0;player.vy=0;player.vz=0;yaw=0;player.yaw=0;resetHandTracking();hideVRLobby();buildWorld(currentMap);setLocalAvatar();syncCaveMonsters(caveMonsterStates);$('mineHud').classList.toggle('hidden',currentMode!=='solo_mines');renderMiningUI();
       $('board').classList.add('hidden');$('resultPanel').classList.add('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');$('help').classList.remove('hidden');
       awardXP(10,'Match started');updateCategoryQuest(currentMode);setObjective();toast(`Match started: ${modeName(currentMode)} on ${mapLabel(currentMap)}.`);break;
     case 'returnedToLobby': if(['sandbox','solo_mines'].includes(currentMode)&&!roundRewarded){roundRewarded=true;awardXP(45,currentMode==='solo_mines'?'Mining expedition completed':'Sandbox session completed');updateQuest('rounds');}inGame=false;freezeControls=false;isEliminated=false;myRole='survivor';bountyTargetName='';inAdminZone=false;if(adminPrivateGroup)adminPrivateGroup.visible=false;$('mineHud').classList.add('hidden');applyRoomLighting(true);if(renderer.xr.isPresenting)showVRLobby();else showBoard();toast('Back at the voting board.');break;
@@ -609,7 +609,7 @@ function buildMineWorld(){
 function buildWorld(mapName){
   clearWorld();
   // Normalize unknown/stale room map values so every advertised map resolves safely.
-  const resolvedMap=mapName==='The Mines'?'The Mines':(MAPS.find(m=>m.name===mapName)?.name||MAPS[0].name);
+  const resolvedMap=(currentMode==='solo_mines'||mapName==='The Mines')?'The Mines':(MAPS.find(m=>m.name===mapName)?.name||MAPS[0].name);
   currentMap=resolvedMap;
   if(resolvedMap==='The Mines'){
     buildMineWorld();
@@ -934,18 +934,22 @@ function handleVRInput(){
 }
 let xrTurnLocked=false;
 function handTouchesSurface(worldPos){
-  // Gorilla-style hand contact: hands brace against the floor and nearby solid map geometry.
-  if(worldPos.y<=.18)return 'floor';
-  const r=.2;
+  // Gorilla-style hand contact against the ground, ceiling and level geometry.
+  const radius=.34;
+  if(worldPos.y<=.42)return 'floor';
+  if(currentMap==='The Mines'&&worldPos.y>=17.55)return 'ceiling';
   for(const b of pushSurfaces){
-    if(worldPos.x>=b.x-b.hx-r&&worldPos.x<=b.x+b.hx+r&&
-       worldPos.y>=b.y-b.hy-r&&worldPos.y<=b.y+b.hy+r&&
-       worldPos.z>=b.z-b.hz-r&&worldPos.z<=b.z+b.hz+r)return 'solid';
+    if(worldPos.x>=b.x-b.hx-radius&&worldPos.x<=b.x+b.hx+radius&&
+       worldPos.y>=b.y-b.hy-radius&&worldPos.y<=b.y+b.hy+radius&&
+       worldPos.z>=b.z-b.hz-radius&&worldPos.z<=b.z+b.hz+radius)return 'solid';
   }
   return '';
 }
-function resetHandTracking(){handSeen[0]=false;handSeen[1]=false;}
+let gorillaVelocityHistory=[];
+let wasGorillaTouching=false;
+function resetHandTracking(){handSeen[0]=false;handSeen[1]=false;gorillaVelocityHistory=[];wasGorillaTouching=false;}
 function updateGorillaMovement(dt){
+  if(dt<=0)return;
   const pushLocal=new T.Vector3();let touching=false;
   for(let i=0;i<xrControllers.length;i++){
     const hand=xrControllers[i];hand.getWorldPosition(handWorld);
@@ -954,39 +958,39 @@ function updateGorillaMovement(dt){
     if(!handSeen[i]){handPrevious[i].copy(current);handSeen[i]=true;continue;}
     if(surface){
       touching=true;
+      // Opposite hand travel moves the body, like GorillaLocomotion.
       const delta=handPrevious[i].clone().sub(current);
-      if(delta.length()>.28)delta.setLength(.28);
+      if(delta.length()>.22)delta.setLength(.22);
       pushLocal.add(delta);
     }
     handPrevious[i].copy(current);
   }
-  if(pushLocal.length()>.42)pushLocal.setLength(.42);
-  if(touching&&pushLocal.lengthSq()>1e-7&&dt>0){
-    const worldDelta=pushLocal.clone().applyAxisAngle(new T.Vector3(0,1,0),yaw);
-    player.x+=worldDelta.x;player.y+=worldDelta.y;player.z+=worldDelta.z;
-    const impulse=worldDelta.clone().multiplyScalar(1/dt);
-    player.vx=T.MathUtils.clamp(player.vx*.12+impulse.x*.88,-10,10);
-    player.vy=T.MathUtils.clamp(player.vy*.12+impulse.y*.88,-10,10);
-    player.vz=T.MathUtils.clamp(player.vz*.12+impulse.z*.88,-10,10);
-  }
-  // Apply thumbstick walking even while a hand is touching a surface.
-  const session=renderer.xr.getSession();
-  const leftSource=session?.inputSources?.find(source=>source.handedness==='left'&&source.gamepad);
-  if(leftSource){
-    const axes=leftSource.gamepad.axes||[];
-    const sx=Math.abs(axes[2]||0)>Math.abs(axes[0]||0)?(axes[2]||0):(axes[0]||0);
-    const sy=Math.abs(axes[3]||0)>Math.abs(axes[1]||0)?(axes[3]||0):(axes[1]||0);
-    if(Math.abs(sx)>.15||Math.abs(sy)>.15){
-      const speed=5.5,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
-      player.x+=(rx*sx-fx*sy)*speed*dt;
-      player.z+=(rz*sx-fz*sy)*speed*dt;
-      player.vx=0;player.vz=0;
+  if(pushLocal.length()>.34)pushLocal.setLength(.34);
+  if(touching){
+    if(pushLocal.lengthSq()>1e-8){
+      const bodyDelta=pushLocal.applyAxisAngle(new T.Vector3(0,1,0),yaw);
+      player.x+=bodyDelta.x;player.y+=bodyDelta.y;player.z+=bodyDelta.z;
+      gorillaVelocityHistory.push(bodyDelta.clone().multiplyScalar(1/dt));
+      if(gorillaVelocityHistory.length>8)gorillaVelocityHistory.shift();
     }
+    // Hands support the body while they are planted on a surface.
+    player.vx=0;player.vy=0;player.vz=0;
+  }else{
+    // Releasing planted hands converts recent pushes into launch velocity.
+    if(wasGorillaTouching&&gorillaVelocityHistory.length){
+      const launch=new T.Vector3();
+      for(const v of gorillaVelocityHistory)launch.add(v);
+      launch.multiplyScalar(1/gorillaVelocityHistory.length*1.08);
+      if(launch.length()>10)launch.setLength(10);
+      player.vx=launch.x;player.vy=launch.y;player.vz=launch.z;
+    }
+    gorillaVelocityHistory=[];
+    player.vy-=9.8*dt;
+    player.x+=player.vx*dt;player.y+=player.vy*dt;player.z+=player.vz*dt;
+    const drag=Math.pow(.992,dt*60);player.vx*=drag;player.vz*=drag;
   }
-  // Gravity must run every frame, including when a hand is braced but stationary.
-  player.vy-=9.8*dt;
-  player.x+=player.vx*dt;player.y+=player.vy*dt;player.z+=player.vz*dt;
-  const drag=Math.pow(.985,dt*60);player.vx*=drag;player.vz*=drag;
+  wasGorillaTouching=touching;
+  // Gravity pulls every launch back down; the floor stops downward motion.
   if(player.y<0){player.y=0;if(player.vy<0)player.vy=0;player.vx*=.88;player.vz*=.88;}
   const bound=inAdminZone?190:currentMode==='solo_mines'?196:48,depth=inAdminZone?190:currentMode==='solo_mines'?246:43;
   player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));
