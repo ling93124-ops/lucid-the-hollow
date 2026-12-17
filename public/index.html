@@ -449,7 +449,7 @@ for(let i=0;i<2;i++){
 vrRaycaster=new T.Raycaster();
 const hemi=new T.HemisphereLight(0xb8c3e6,0x15121a,1.25);scene.add(hemi);const sun=new T.DirectionalLight(0xe4e1ff,1.1);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);let roomDarkApplied=null;
 let worldGroup=new T.Group();scene.add(worldGroup);let localAvatar=null;const remoteAvatars=new Map(),mineMeshes=new Map(),pushSurfaces=[];let mineData=MINE_POSITIONS.map(n=>({...n,mined:false})),caveMonsterStates=[],caveMonsterAvatars=new Map();
-let vrLobbyGroup=new T.Group();scene.add(vrLobbyGroup);let vrLobbyScreen=null,vrLobbyTexture=null,vrLobbyButtons=[],vrRaycaster=null;let adminVentPoint=null,adminVentGroup=null,adminPrivateGroup=null;
+let vrLobbyGroup=new T.Group();vrLobbyGroup.visible=false;scene.add(vrLobbyGroup);let vrLobbyScreen=null,vrLobbyTexture=null,vrLobbyButtons=[],vrRaycaster=null;let adminVentPoint=null,adminVentGroup=null,adminPrivateGroup=null;
 const player={x:0,y:0,z:0,yaw:0,vx:0,vy:0,vz:0};const keys={};let dragging=false,lastPointer={x:0,y:0},yaw=0,jump=0,jumpV=0,attackCooldown=0,networkAccumulator=0,uiAccumulator=0;
 function mat(color,roughness=.85,emissive=0){return new T.MeshStandardMaterial({color,roughness,emissive,emissiveIntensity:emissive?0.65:0});}
 function addMesh(group,geo,material,x,y,z,sx=1,sy=1,sz=1){const o=new T.Mesh(geo,material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;group.add(o);return o;}
