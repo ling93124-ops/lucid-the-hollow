@@ -175,7 +175,7 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
 }
 // Shared base for every player and monster model: deliberately no legs.
 function makePlayerAvatar(color=0x9c6a48){return makeLeglessCharacter(color)}
-function makeMonsterAvatar(color=0x553b66){return makeLeglessCharacter(color)}
+function makeMonsterAvatar(index=0){const m=MONSTERS[Math.max(0,Math.min(19,index))];return makeLeglessCharacter(m[4],Math.max(0,Math.min(19,index)))}
 function makeRemote(p){
  const monsterIndex=Math.max(0,Math.min(19,Number(p.selectedMonster)||0));
  let g=remotePlayers.get(p.id);
