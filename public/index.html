@@ -772,10 +772,15 @@ function makeMonkeyCore(g,furColor,faceColor,accentColor,variant=0){
   else if(variant%3===2)addMesh(g,new T.ConeGeometry(.15,.42,6),accent,0,2.38,.02);
 }
 function makeHuman(name,variant=0){
-  const palettes=[0x7471a0,0x98715e,0x64876c,0x9278b6,0xb08b5f,0x4e8794,0xa45f71,0x788d8c];
-  const faces=[0xd5a184,0xb97f63,0xe3b79a,0x8c5a45],fur=palettes[Math.abs(variant)%palettes.length],face=faces[Math.abs(variant)%faces.length];
-  const accent=[0xb6ff62,0xffb86b,0x86dfff,0xff8fd1][Math.abs(variant)%4],g=new T.Group();
-  makeMonkeyCore(g,fur,face,accent,variant);addMonkeyNameTag(g,name||'PLAYER');g.userData.name=name||'PLAYER';return g;
+  const furColor=0x49302b,faceColor=0xb94f55,accent=[0xffb86b,0xb6ff62,0x86dfff,0xff8fd1][Math.abs(variant)%4],g=new T.Group();
+  makeMonkeyCore(g,furColor,faceColor,accent,variant);
+  const face=mat(0xc95d65,.86),noseMat=mat(0x7d3039,.72),nostril=mat(0x24151a,.25);
+  addMesh(g,new T.SphereGeometry(.31,16,12),face,0,1.66,.57,1.22,.72,.72);
+  const nose=new T.Group();nose.position.set(0,1.68,.78);g.add(nose);
+  addMesh(nose,new T.SphereGeometry(.19,16,12),noseMat,0,0,0,1.35,.88,1.05);
+  for(const side of [-1,1])addMesh(nose,new T.SphereGeometry(.045,10,8),nostril,side*.105,-.035,.145,1,.8,.7);
+  g.userData.baboonNose=nose;
+  addMonkeyNameTag(g,name||'PLAYER');g.userData.name=name||'PLAYER';g.userData.avatarType='baboon';return g;
 }
 function makeMonster(i){
   const m=MONSTERS[Math.max(0,Math.min(9,i))],g=new T.Group(),accent=[0xff4d60,0xb6ff62,0x8cf5d2,0xff9b54][i%4];
@@ -795,6 +800,11 @@ function animateMonkey(g,time){
   if(g.userData.armLeft)g.userData.armLeft.rotation.x=wave;
   if(g.userData.armRight)g.userData.armRight.rotation.x=-wave;
   if(g.userData.body)g.userData.body.position.y=1.03+Math.sin(time*3+g.userData.animationPhase)*.025;
+  if(g.userData.baboonNose){
+    const airborne=g.position.y>.08;
+    g.userData.baboonNose.position.y=1.68+(airborne?Math.sin(time*19)*.105:Math.sin(time*3+g.userData.animationPhase)*.012);
+    g.userData.baboonNose.rotation.x=airborne?Math.sin(time*19+.6)*.18:0;
+  }
 }
 function applyAvatarCosmetic(avatar,id){
   if(!avatar)return;
@@ -1008,7 +1018,7 @@ function update(dt){
     if(keys.Space&&jump<=0){jumpV=5;jump=.45;}jump=Math.max(0,jump-dt);if(jump>0||jumpV>0){player.y+=jumpV*dt;jumpV-=15*dt;if(player.y<0){player.y=0;jumpV=0;}}
     const bound=inAdminZone?190:currentMode==='solo_mines'?196:48,depth=inAdminZone?190:currentMode==='solo_mines'?246:43;player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));player.yaw=yaw;
   }
-  if(localAvatar){localAvatar.position.set(player.x,player.y,player.z);localAvatar.rotation.y=yaw;localAvatar.visible=true;}
+  if(localAvatar){localAvatar.position.set(player.x,player.y,player.z);localAvatar.rotation.y=yaw;localAvatar.visible=!renderer.xr.isPresenting;}
   if(!renderer.xr.isPresenting){const camTarget=new T.Vector3(player.x-Math.sin(yaw)*8,player.y+4.4,player.z-Math.cos(yaw)*8);camera.position.lerp(camTarget,1-Math.pow(.001,dt));camera.lookAt(player.x,player.y+1.15,player.z);}
   attackCooldown=Math.max(0,attackCooldown-dt);
   if(['sandbox','solo_mines'].includes(currentMode)){for(const [id,g] of mineMeshes){if(g.visible)g.rotation.y+=dt*.45;}}
