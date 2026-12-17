@@ -608,8 +608,18 @@ function buildMineWorld(){
 }
 function buildWorld(mapName){
   clearWorld();
-  if(mapName==='The Mines'){buildMineWorld();addAdminVent();return;}
-  const info=MAPS.find(m=>m.name===mapName)||MAPS[0];
+  // Normalize unknown/stale room map values so every advertised map resolves safely.
+  const resolvedMap=mapName==='The Mines'?'The Mines':(MAPS.find(m=>m.name===mapName)?.name||MAPS[0].name);
+  currentMap=resolvedMap;
+  if(resolvedMap==='The Mines'){
+    buildMineWorld();
+    if(localAvatar){scene.remove(localAvatar);localAvatar=null;}
+    makeLocalAvatar();
+    applyRoomLighting(true);
+    addAdminVent();
+    return;
+  }
+  const info=MAPS.find(m=>m.name===resolvedMap)||MAPS[0];
   scene.background.setHex(info.sky);scene.fog.color.setHex(info.sky);scene.fog.near=24;scene.fog.far=118;
 
   const floorGeo=new T.PlaneGeometry(104,94,36,32),floorPos=floorGeo.attributes.position;
@@ -924,8 +934,9 @@ function handleVRInput(){
 }
 let xrTurnLocked=false;
 function handTouchesSurface(worldPos){
-  if(worldPos.y<=.13)return 'floor';
-  const r=.14;
+  // Gorilla-style hand contact: hands brace against the floor and nearby solid map geometry.
+  if(worldPos.y<=.18)return 'floor';
+  const r=.2;
   for(const b of pushSurfaces){
     if(worldPos.x>=b.x-b.hx-r&&worldPos.x<=b.x+b.hx+r&&
        worldPos.y>=b.y-b.hy-r&&worldPos.y<=b.y+b.hy+r&&
@@ -950,17 +961,17 @@ function updateGorillaMovement(dt){
     }
     handPrevious[i].copy(current);
   }
-  if(pushLocal.length()>.34)pushLocal.setLength(.34);
+  if(pushLocal.length()>.42)pushLocal.setLength(.42);
   if(touching){
     const worldDelta=pushLocal.clone().applyAxisAngle(new T.Vector3(0,1,0),yaw);
     player.x+=worldDelta.x;player.y+=worldDelta.y;player.z+=worldDelta.z;
     if(pushLocal.lengthSq()>1e-7&&dt>0){
       const impulse=worldDelta.clone().multiplyScalar(1/dt);
-      player.vx=T.MathUtils.clamp(player.vx*.18+impulse.x*.82,-12,12);
-      player.vy=T.MathUtils.clamp(player.vy*.18+impulse.y*.82,-12,12);
-      player.vz=T.MathUtils.clamp(player.vz*.18+impulse.z*.82,-12,12);
+      // Momentum comes from moving a braced hand backwards, like arm-swing locomotion.
+      player.vx=T.MathUtils.clamp(player.vx*.12+impulse.x*.88,-10,10);
+      player.vy=T.MathUtils.clamp(player.vy*.12+impulse.y*.88,-10,10);
+      player.vz=T.MathUtils.clamp(player.vz*.12+impulse.z*.88,-10,10);
     }
-    // A braced hand anchors the body; once released, stored momentum carries on.
     if(floorTouch&&player.vy<0)player.vy=0;
   }else{
     // Thumbstick locomotion fallback for VR controllers; arm-swing remains available.
