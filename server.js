@@ -362,7 +362,7 @@ server.on('upgrade', (req, socket) => {
       const player = {
         id, ws, name: cleanName(msg.name), level, monsterIndex: monsterIndex >= 0 && level >= (monsterIndex+1)*10 ? monsterIndex : -1,
         x: 0, y: 0, z: 0, yaw: 0, ready: false, alive: true, health: 100, role: 'survivor',
-        vote: { mode: 'hide_seek', map: 'Overgrown' }, ores: 0, ammo: 0, hits: 0
+        vote: { mode: 'hide_seek', map: 'Overgrown' }, ores: 0, mining: cleanMiningProfile(msg.mining), ammo: 0, hits: 0
       };
       room.players.set(id, player); ws.roomCode = code; ws.playerId = id;
       send(ws, 'roomJoined', { playerId: id, isHost: false, room: publicRoom(room) });
