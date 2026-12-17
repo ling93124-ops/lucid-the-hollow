@@ -397,7 +397,7 @@ server.on('upgrade', (req, socket) => {
     if (msg.type === 'returnLobby') {
       const room = rooms.get(ws.roomCode);
       if (!room || room.hostId !== ws.playerId) return send(ws, 'error', { message: 'Only the room host can reopen the voting board.' });
-      room.phase = 'lobby'; room.endsAt = 0; room.monsterId = null; room.bountyId = null; room.dark = false; room.paused = false;
+      room.phase = 'lobby'; room.endsAt = 0; room.monsterId = null; room.bountyId = null; room.dark = false; room.paused = false; room.worldMonsters = []; room.mineNodes = mapMineNodes('sandbox');
       for (const p of room.players.values()) { p.alive = true; p.health = 100; p.ready = false; p.role = 'survivor'; }
       roomSend(room, 'returnedToLobby', {});
       broadcastRoomState(room);
