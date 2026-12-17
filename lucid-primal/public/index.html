@@ -27,12 +27,12 @@ label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
 
-const $=id=>document.getElementById(id), status=t=>$('status').textContent=t;
+const $=id=>document.getElementById(id), status=t=>{const el=$('status');if(el)el.textContent=t;};
 const profileKey='lucidPrimalProfile';
 const defaults={level:1,xp:0,lucidCoins:250,hollowCoins:250,lucidDiamonds:0,selectedMonster:0};
 let profile={...defaults};
 try{profile={...defaults,...JSON.parse(localStorage.getItem(profileKey)||'{}')}}catch{}
-let renderer,scene,camera,rig,world,ws,room,selfId;
+let renderer,scene,camera,rig,world,ws,room,selfId,localAvatar;
 let mode='sandbox',map='Overgrown Jungle',ready=false;
 const colliders=[],remotePlayers=new Map(),hands=[],boardTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
 let velocity=new THREE.Vector3(),grounded=true,handInitialized=false,moveAccumulator=0;
@@ -201,7 +201,7 @@ function startRenderLoop(){
   if(moveAccumulator>.08&&renderer.xr.isPresenting){
    moveAccumulator=0;const p=camera.getWorldPosition(new THREE.Vector3());send('move',{x:p.x,y:p.y,z:p.z});
   }
-  renderer.render(scene,camera);
+  if(localAvatar&&renderer.xr.isPresenting){const head=camera.getWorldPosition(new THREE.Vector3());localAvatar.position.set(head.x,Math.max(0,head.y-1.55),head.z);const forward=camera.getWorldDirection(new THREE.Vector3());localAvatar.rotation.y=Math.atan2(-forward.x,-forward.z)}\n  renderer.render(scene,camera);
  });
 }
 async function startVR(){
@@ -218,7 +218,7 @@ async function startVR(){
  renderer.xr.enabled=true;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  document.body.innerHTML='';document.body.style.cssText='margin:0;overflow:hidden;background:#000';
  document.body.appendChild(renderer.domElement);
- scene.add(world);makeArena();setupControllers();
+ scene.add(world);makeArena();localAvatar=makeBaboon(0x9c6a48);scene.add(localAvatar);setupControllers();
  // Camera height is supplied by the headset; the rig itself remains on the ground.
  camera.position.set(0,0,0);rig.position.set(0,0,0);
  try{
