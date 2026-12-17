@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b10">
+<title>LUCID: PRIMAL</title>
+<style>
+:root{color-scheme:dark;--bg:#090b10;--panel:#151a22;--line:#343d4c;--text:#f4f6fb;--muted:#a6b0c0;--lime:#c5ff68;--violet:#a88bff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 20%,#263526 0,#111720 40%,var(--bg) 78%);color:var(--text);font:15px/1.45 system-ui,Segoe UI,sans-serif;min-height:100vh}
+main{width:min(1120px,94vw);margin:0 auto;padding:36px 0 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-size:clamp(36px,7vw,72px);font-weight:1000;letter-spacing:-.07em;line-height:.95}.brand span{color:var(--lime)}.tag{color:var(--muted);letter-spacing:.18em;text-transform:uppercase;font-size:11px;font-weight:800}
+.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-top:24px}.panel{background:#121822eF;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 20px 70px #0006}.title{font-weight:900;font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}input,button,select{font:inherit;border-radius:10px;border:1px solid var(--line);padding:11px 13px;background:#0b1017;color:var(--text)}input{width:100%;margin:7px 0}button{cursor:pointer;font-weight:800}button:hover{border-color:var(--lime)}button.primary{background:var(--lime);color:#10150a;border-color:var(--lime)}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}.currency{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.currency div{background:#0b1017;border:1px solid var(--line);border-radius:12px;padding:11px}.currency b{display:block;color:var(--lime);font-size:19px}.currency small{color:var(--muted)}.board{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choice{padding:12px;text-align:left;background:#0c121a}.choice.active{border-color:var(--lime);box-shadow:inset 0 0 0 1px var(--lime)}.players{display:grid;gap:7px}.player{display:flex;justify-content:space-between;padding:8px 10px;background:#0b1017;border-radius:9px}.status{font-size:12px;color:var(--muted);margin-top:12px}.hidden{display:none!important}.wide{width:100%}.section{margin-top:18px}.note{font-size:12px;color:var(--muted);margin-top:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.currency{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><div><div class="tag">A new world is waking up</div><div class="brand">LUCID<span>:</span> PRIMAL</div><p class="muted">Swing. Survive. Explore. Become the legend.</p></div><div class="tag">WebXR multiplayer prototype</div></div>
+  <section class="grid">
+    <div class="panel">
+      <h2 class="title">Enter the wild</h2>
+      <label class="muted" for="name">Baboon name</label><input id="name" maxlength="16" value="Player">
+      <div class="row"><button id="create" class="primary">Create room</button><button id="join">Join room</button></div>
+      <input id="code" maxlength="6" placeholder="6-character room code">
+      <div class="status" id="status">Not connected.</div>
+      <div class="section"><h3 class="title">Your currencies</h3><div class="currency">
+        <div><b id="lucid">250</b><small>Lucid Coins</small></div>
+        <div><b id="hollow">250</b><small>Hollow Coins</small></div>
+        <div><b id="diamonds">0</b><small>Lucid Diamonds</small></div>
+      </div></div>
+      <p class="note">Your old LUCID game is untouched. This prototype keeps balances locally for now; account sync and durable saves are a later backend milestone.</p>
+    </div>
+    <div class="panel">
+      <h2 class="title">The voting board</h2>
+      <div class="muted">Choose a mode and map. Your room's votes update live.</div>
+      <div class="section"><div class="tag">Game modes</div><div class="board" id="modes">
+        <button class="choice active" data-mode="sandbox">Sandbox</button>
+        <button class="choice" data-mode="hide_seek">Be the Monster · Hide & Seek</button>
+        <button class="choice" data-mode="hunt">Be the Monster · Hunt</button>
+        <button class="choice" data-mode="bounty">Be the Monster · Bounty</button>
+        <button class="choice" data-mode="lights_out">Be the Monster · Lights Out</button>
+        <button class="choice" data-mode="ufc">Fight · UFC</button>
+        <button class="choice" data-mode="wwe">Fight · WWE</button>
+        <button class="choice" data-mode="cave">Cave · Mining</button>
+      </div></div>
+      <div class="section"><div class="tag">Maps</div><div class="board" id="maps">
+        <button class="choice active" data-map="Overgrown Jungle">Overgrown Jungle</button>
+        <button class="choice" data-map="Crystal Caverns">Crystal Caverns</button>
+        <button class="choice" data-map="The Facility">The Facility</button>
+        <button class="choice" data-map="Frostbite Ridge">Frostbite Ridge</button>
+        <button class="choice" data-map="Abandoned Park">Abandoned Park</button>
+      </div></div>
+      <div class="section row"><button id="vote" class="primary" disabled>Submit vote</button><button id="ready" disabled>Ready up</button></div>
+    </div>
+  </section>
+  <section class="grid">
+    <div class="panel"><h2 class="title">Room roster <span id="roomcode" class="muted"></span></h2><div id="players" class="players"><div class="muted">Create or join a room to see players.</div></div></div>
+    <div class="panel"><h2 class="title">Monster collection</h2><p class="muted">Ling Ling is your starter. Unlock one new monster every 10 levels. Monsters can only be selected in Sandbox and Be the Monster — never in UFC, WWE, or Cave.</p><div class="player"><span>Ling Ling</span><b>UNLOCKED</b></div><div class="player"><span>Shadow Kong</span><span>Level 10</span></div><div class="player"><span>Mossback</span><span>Level 20</span></div><div class="player"><span>18 more monsters</span><span>Up to level 190</span></div><p class="note">This is an early lobby foundation. The 3D baboon, full roster abilities, maps, locomotion, mining, quests, and combat are not implemented in this first commit yet.</p></div>
+  </section>
+</main>
+<script>
+const profileKey="lucidPrimalProfile";
+const defaults={level:1,xp:0,lucidCoins:250,hollowCoins:250,lucidDiamonds:0,selectedMonster:0};
+let profile={...defaults,...JSON.parse(localStorage.getItem(profileKey)||"{}")};
+let ws=null,selfId=null,room=null,mode="sandbox",map="Overgrown Jungle",isReady=false;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(profileKey,JSON.stringify(profile));$("lucid").textContent=profile.lucidCoins.toLocaleString();$("hollow").textContent=profile.hollowCoins.toLocaleString();$("diamonds").textContent=profile.lucidDiamonds.toLocaleString()}
+function status(t){$("status").textContent=t}
+function connect(action){if(ws&&ws.readyState===WebSocket.OPEN){sendJoin(action);return}const scheme=location.protocol==="https:"?"wss":"ws";ws=new WebSocket(scheme+"://"+location.host);ws.onopen=()=>sendJoin(action);ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.type==="error"){status(m.message);return}if(m.type==="joined"){selfId=m.selfId;room=m.room;$("roomcode").textContent="· "+room.code;$("vote").disabled=false;$("ready").disabled=false;status("Connected to room "+room.code);render();return}if(m.type==="room"){room=m.room;render()}};ws.onclose=()=>status("Disconnected. Reconnect by joining your room again.") ;ws.onerror=()=>status("Connection error. Is the game server running?")}
+function sendJoin(action){if(!ws||ws.readyState!==WebSocket.OPEN)return;ws.send(JSON.stringify({type:action,name:$("name").value,code:$("code").value.toUpperCase(),profile}))}
+function render(){if(!room)return;$("players").innerHTML=room.players.map(p=>'<div class="player"><span>'+escapeHtml(p.name)+(p.id===selfId?' (you)':'')+'</span><span>Lv. '+p.level+(p.ready?' · READY':'')+'</span></div>').join("")||"No players";mode=room.mode;map=room.map;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));document.querySelectorAll("[data-map]").forEach(b=>b.classList.toggle("active",b.dataset.map===map))}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("create").onclick=()=>connect("create");$("join").onclick=()=>{if($("code").value.trim().length!==6){status("Enter a 6-character room code.");return}connect("join")};
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b))});
+document.querySelectorAll("[data-map]").forEach(b=>b.onclick=()=>{map=b.dataset.map;document.querySelectorAll("[data-map]").forEach(x=>x.classList.toggle("active",x===b))});
+$("vote").onclick=()=>{if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"vote",mode,map}))};
+$("ready").onclick=()=>{isReady=!isReady;if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"ready",ready:isReady}));$("ready").textContent=isReady?"Unready":"Ready up"};
+save();
+</script>
+</body>
+</html>
