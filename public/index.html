@@ -82,6 +82,9 @@ button{font-weight:700}button:focus-visible,input:focus-visible{outline:2px soli
 @media(max-width:850px){.grant-row{grid-template-columns:1fr 1fr}.cosmetic-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.wallet-grid{grid-template-columns:1fr}.wallet-grid>div{display:flex;justify-content:space-between;align-items:center}.cosmetic-grid{grid-template-columns:1fr}}
 
+body.xr-lobby #board,body.xr-lobby #profilePanel,body.xr-lobby #adminPanel,body.xr-lobby #hud,body.xr-lobby #objective,body.xr-lobby #help,body.xr-lobby #mineHud{display:none!important}
+body.xr-lobby #topActions button:not(#vrButton){display:none!important}
+body.xr-lobby #topActions{z-index:20}
 </style>
 </head>
 <body>
@@ -307,13 +310,13 @@ function handleMessage(m){
       $('landing').classList.add('hidden');$('board').classList.remove('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');$('help').classList.remove('hidden');
       $('boardCode').textContent=roomCode;buildWorld(room.map);syncRoom(room);renderVotingBoard();toast(`Room ${roomCode} created. Send the code to your friends.`);if(quickStartPending){quickStartPending=false;send('startRound');}break;
     case 'roomState':
-      room=m.room;syncRoom(room);applyRoomLighting();if(room.phase==='lobby'&&!inGame){showBoard();}break;
+      room=m.room;syncRoom(room);applyRoomLighting();if(room.phase==='lobby'&&!inGame){if(renderer.xr.isPresenting)showVRLobby();else showBoard();}break;
     case 'playerPositions': if(room){room.timer=m.timer||0;room.dark=!!m.dark;room.paused=!!m.paused;}applyRoomLighting();if(m.paused!==undefined)freezeControls=!!m.paused||isEliminated;syncRemotePlayers(m.players||[]);syncCaveMonsters(m.worldMonsters||[]);if(inGame)$('hudTimer').textContent=room?.timer?`${room.timer}s`:currentMode==='sandbox'?'FREE ROAM':'LIVE';break;
     case 'roundStarted':
-      currentMode=m.mode;currentMap=m.map;myRole=m.role;ammo=m.ammo||0;if(m.mining)acceptMiningProfile(m.mining);mineData=Array.isArray(m.mineNodes)?m.mineNodes.map(n=>({...n})):[];caveMonsterStates=m.worldMonsters||[];setMiningHealth(m.health||100);bountyTargetName=m.bountyTargetName||'';hideUntil=m.hideUntil||0;if(room)room.dark=!!m.dark;inGame=true;freezeControls=false;isEliminated=false;roundRewarded=false;player.x=m.x||0;player.z=m.z||0;player.y=0;player.vx=0;player.vy=0;player.vz=0;yaw=0;player.yaw=0;resetHandTracking();buildWorld(currentMap);setLocalAvatar();syncCaveMonsters(caveMonsterStates);$('mineHud').classList.toggle('hidden',currentMode!=='solo_mines');renderMiningUI();
+      currentMode=m.mode;currentMap=m.map;myRole=m.role;ammo=m.ammo||0;if(m.mining)acceptMiningProfile(m.mining);mineData=Array.isArray(m.mineNodes)?m.mineNodes.map(n=>({...n})):[];caveMonsterStates=m.worldMonsters||[];setMiningHealth(m.health||100);bountyTargetName=m.bountyTargetName||'';hideUntil=m.hideUntil||0;if(room)room.dark=!!m.dark;inGame=true;freezeControls=false;isEliminated=false;roundRewarded=false;player.x=m.x||0;player.z=m.z||0;player.y=0;player.vx=0;player.vy=0;player.vz=0;yaw=0;player.yaw=0;resetHandTracking();hideVRLobby();buildWorld(currentMap);setLocalAvatar();syncCaveMonsters(caveMonsterStates);$('mineHud').classList.toggle('hidden',currentMode!=='solo_mines');renderMiningUI();
       $('board').classList.add('hidden');$('resultPanel').classList.add('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');$('help').classList.remove('hidden');
       awardXP(10,'Match started');updateCategoryQuest(currentMode);setObjective();toast(`Match started: ${modeName(currentMode)} on ${mapLabel(currentMap)}.`);break;
-    case 'returnedToLobby': if(['sandbox','solo_mines'].includes(currentMode)&&!roundRewarded){roundRewarded=true;awardXP(45,currentMode==='solo_mines'?'Mining expedition completed':'Sandbox session completed');updateQuest('rounds');}inGame=false;freezeControls=false;isEliminated=false;myRole='survivor';bountyTargetName='';$('mineHud').classList.add('hidden');applyRoomLighting(true);showBoard();toast('Back at the voting board.');break;
+    case 'returnedToLobby': if(['sandbox','solo_mines'].includes(currentMode)&&!roundRewarded){roundRewarded=true;awardXP(45,currentMode==='solo_mines'?'Mining expedition completed':'Sandbox session completed');updateQuest('rounds');}inGame=false;freezeControls=false;isEliminated=false;myRole='survivor';bountyTargetName='';$('mineHud').classList.add('hidden');applyRoomLighting(true);if(renderer.xr.isPresenting)showVRLobby();else showBoard();toast('Back at the voting board.');break;
     case 'roundEnded':
       inGame=false;freezeControls=true;$('mineHud').classList.add('hidden');applyRoomLighting(true);if(!roundRewarded){roundRewarded=true;awardXP(45,'Round completed');updateQuest('rounds');if(m.winner==='survivors'&&myRole!=='monster'||m.winner===myId)awardXP(20,'Victory bonus');}
       $('resultTitle').textContent=m.winner==='monster'?'THE MONSTER WINS':m.winner==='monsters'?'THE CAVE WINS':m.winner==='survivors'?'SURVIVORS WIN':'ROUND COMPLETE';$('resultText').textContent=m.message||'The round has ended.';$('resultPanel').classList.remove('hidden');$('objective').classList.add('hidden');setObjective();break;
@@ -377,7 +380,7 @@ function syncRoom(r){if(!r)return;room=r;const priorMap=currentMap;currentMode=r
   renderProfileBits();
 }
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function showBoard(){inGame=false;freezeControls=false;$('board').classList.remove('hidden');$('resultPanel').classList.add('hidden');$('objective').classList.add('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');if(room)syncRoom(room);}
+function showBoard(){inGame=false;freezeControls=false;if(renderer.xr.isPresenting){showVRLobby();return;}$('board').classList.remove('hidden');$('resultPanel').classList.add('hidden');$('objective').classList.add('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');if(room)syncRoom(room);}
 
 // Progress / quest UI.
 function renderProfileBits(){const d=levelData();['boardLevel','profileLevel','hudLevel'].forEach(id=>$(id).textContent=d.level);$('boardXpFill').style.width=`${d.into/d.need*100}%`;$('boardXpText').textContent=`${d.into} / ${d.need} XP to level ${d.level+1}`;$('profileXpFill').style.width=`${d.into/d.need*100}%`;$('profileXpText').textContent=`${profile.totalXP} total XP · ${d.into}/${d.need} toward level ${d.level+1}`;$('hudXp').textContent=`${profile.totalXP} XP`;
@@ -430,11 +433,103 @@ const T=window.THREE;
 const renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.xr.enabled=true;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(window.innerWidth,window.innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x12131b);scene.fog=new T.Fog(0x12131b,35,115);
 const camera=new T.PerspectiveCamera(65,window.innerWidth/window.innerHeight,.1,220);camera.position.set(0,8,12);const xrRig=new T.Group();scene.add(xrRig);xrRig.add(camera);const xrControllers=[];const xrButtonEdges={left:false,right:false};const handPrevious=[new T.Vector3(),new T.Vector3()],handSeen=[false,false],handWorld=new T.Vector3();for(let i=0;i<2;i++){const c=renderer.xr.getControllerGrip(i);c.add(addMesh(c,new T.SphereGeometry(.07,10,8),mat(0xb6ff62,.5,0x557c28),0,0,0));xrRig.add(c);xrControllers.push(c);c.addEventListener('connected',()=>{handSeen[i]=false;});c.addEventListener('disconnected',()=>{handSeen[i]=false;});}
+const xrTargetControllers=[];
+for(let i=0;i<2;i++){
+  const target=renderer.xr.getController(i);xrRig.add(target);xrTargetControllers.push(target);
+  target.addEventListener('selectstart',()=>{if(vrLobbyGroup.visible)handleVRLobbySelect(target);});
+}
+vrRaycaster=new T.Raycaster();
 const hemi=new T.HemisphereLight(0xb8c3e6,0x15121a,1.25);scene.add(hemi);const sun=new T.DirectionalLight(0xe4e1ff,1.1);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);let roomDarkApplied=null;
 let worldGroup=new T.Group();scene.add(worldGroup);let localAvatar=null;const remoteAvatars=new Map(),mineMeshes=new Map(),pushSurfaces=[];let mineData=MINE_POSITIONS.map(n=>({...n,mined:false})),caveMonsterStates=[],caveMonsterAvatars=new Map();
+let vrLobbyGroup=new T.Group();scene.add(vrLobbyGroup);let vrLobbyScreen=null,vrLobbyTexture=null,vrLobbyButtons=[],vrRaycaster=null;let adminVentPoint=null,adminVentGroup=null,adminPrivateGroup=null;
 const player={x:0,y:0,z:0,yaw:0,vx:0,vy:0,vz:0};const keys={};let dragging=false,lastPointer={x:0,y:0},yaw=0,jump=0,jumpV=0,attackCooldown=0,networkAccumulator=0,uiAccumulator=0;
 function mat(color,roughness=.85,emissive=0){return new T.MeshStandardMaterial({color,roughness,emissive,emissiveIntensity:emissive?0.65:0});}
 function addMesh(group,geo,material,x,y,z,sx=1,sy=1,sz=1){const o=new T.Mesh(geo,material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;group.add(o);return o;}
+function makeVRTextTexture(text,width=512,height=128,bg='#141827',fg='#ffffff'){
+  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
+  ctx.fillStyle=fg;ctx.font='900 '+Math.floor(height*.37)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,width/2,height/2,width-20);
+  return new T.CanvasTexture(canvas);
+}
+function setupVRLobby(){
+  if(vrLobbyScreen)return;
+  const wall=mat(0x252638,.92),floor=mat(0x303142,.98),trim=mat(0x9c8bff,.35,0x44336c),desk=mat(0x372f32,.86),black=mat(0x0b0d13,.4),metal=mat(0x778094,.5);
+  addMesh(vrLobbyGroup,new T.PlaneGeometry(14,14),floor,0,-.08,0).rotation.x=-Math.PI/2;
+  addMesh(vrLobbyGroup,new T.BoxGeometry(14,5.6,.35),wall,0,2.7,-6.8);
+  addMesh(vrLobbyGroup,new T.BoxGeometry(.35,5.6,14),wall,-6.8,2.7,0);
+  addMesh(vrLobbyGroup,new T.BoxGeometry(.35,5.6,14),wall,6.8,2.7,0);
+  addMesh(vrLobbyGroup,new T.BoxGeometry(14,.35,14),wall,0,5.5,0);
+  for(let i=0;i<4;i++){const lamp=addMesh(vrLobbyGroup,new T.BoxGeometry(2.4,.08,.08),trim,0,4.7,-4.8+i*2.7);lamp.castShadow=false;}
+  addMesh(vrLobbyGroup,new T.BoxGeometry(4.5,.18,1.7),desk,0,1.0,-3.15);
+  for(const x of [-2,2])addMesh(vrLobbyGroup,new T.BoxGeometry(.16,1.05,.16),black,x,.48,-3.15);
+  addMesh(vrLobbyGroup,new T.BoxGeometry(2.75,1.9,.18),black,0,2.15,-4.1);
+  vrLobbyTexture=makeVRTextTexture('LUCID MATCH TERMINAL',1024,640,'#10131c','#b6ff62');
+  const screenMat=new T.MeshBasicMaterial({map:vrLobbyTexture});
+  vrLobbyScreen=addMesh(vrLobbyGroup,new T.PlaneGeometry(2.55,1.58),screenMat,0,2.18,-3.995);
+  addMesh(vrLobbyGroup,new T.BoxGeometry(1.45,.07,.45),metal,-.78,1.13,-2.62);
+  for(let row=0;row<3;row++)for(let col=0;col<9;col++)addMesh(vrLobbyGroup,new T.BoxGeometry(.105,.025,.085),black,-1.38+col*.15,1.18,-2.78+row*.12);
+  addMesh(vrLobbyGroup,new T.SphereGeometry(.15,12,8),metal,.92,1.16,-2.64,.78,.62,1.15);
+  addMesh(vrLobbyGroup,new T.BoxGeometry(.035,.025,.22),black,.92,1.245,-2.64);
+  const addButton=(action,label,x,z,width=.82)=>{
+    const g=new T.Group();g.position.set(x,1.28,z);vrLobbyGroup.add(g);
+    const face=addMesh(g,new T.BoxGeometry(width,.18,.34),mat(0x34394d,.55),0,0,0);
+    face.userData.action=action;vrLobbyButtons.push(face);
+    const texture=makeVRTextTexture(label,256,80,'#20263a','#f7f8ff');
+    const title=addMesh(g,new T.PlaneGeometry(width*.92,.2),new T.MeshBasicMaterial({map:texture,transparent:true}),0,.01,.176);
+    title.userData.action=action;vrLobbyButtons.push(title);
+  };
+  addButton('modePrev','MODE −',-1.7,-2.12,.85);addButton('modeNext','MODE +',-.75,-2.12,.85);
+  addButton('mapPrev','MAP −',.25,-2.12,.75);addButton('mapNext','MAP +',1.12,-2.12,.75);
+  addButton('ready','READY',-1.0,-3.0,.95);addButton('start','START',.45,-3.0,1.55);
+  drawVRLobbyScreen();
+}
+function drawVRLobbyScreen(){
+  if(!vrLobbyTexture)return;
+  const canvas=vrLobbyTexture.image,ctx=canvas.getContext('2d');ctx.fillStyle='#10131c';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#b6ff62';ctx.font='900 58px Arial';ctx.textAlign='left';ctx.fillText('LUCID // THE HOLLOW',54,82);
+  ctx.strokeStyle='#42475d';ctx.lineWidth=3;ctx.strokeRect(48,112,928,450);
+  ctx.fillStyle='#ffffff';ctx.font='800 44px Arial';ctx.fillText('MATCH TERMINAL',78,176);
+  ctx.fillStyle='#a8adbf';ctx.font='28px Arial';ctx.fillText('ROOM CODE  '+(roomCode||'------'),78,230);
+  ctx.fillStyle='#b6ff62';ctx.font='900 36px Arial';ctx.fillText('MODE  '+modeName(selectedVoteMode).toUpperCase(),78,316);
+  ctx.fillStyle='#ffffff';ctx.font='800 34px Arial';ctx.fillText('MAP  '+(selectedVoteMode==='solo_mines'?'THE MINES':mapLabel(selectedVoteMap)),78,376);
+  ctx.fillStyle='#a8adbf';ctx.font='26px Arial';ctx.fillText('Aim a controller pointer and pull the trigger.',78,450);ctx.fillText('MODE − / +     MAP − / +     READY     START',78,500);
+  ctx.fillStyle='#d3b6ff';ctx.font='23px Arial';ctx.fillText(isHost?'HOST: you can start the match.':'Waiting for the room host to start.',78,540);
+  vrLobbyTexture.needsUpdate=true;
+}
+function cycleVRMode(delta){
+  const i=MODES.findIndex(m=>m.id===selectedVoteMode);selectedVoteMode=MODES[(i+delta+MODES.length)%MODES.length].id;
+  send('vote',{mode:selectedVoteMode,map:selectedVoteMap});renderVotingBoard();drawVRLobbyScreen();
+}
+function cycleVRMap(delta){
+  const available=MAPS.filter(m=>m.name!=='The Mines');let i=available.findIndex(m=>m.name===selectedVoteMap);if(i<0)i=0;
+  selectedVoteMap=available[(i+delta+available.length)%available.length].name;send('vote',{mode:selectedVoteMode,map:selectedVoteMap});renderVotingBoard();drawVRLobbyScreen();
+}
+function doVRLobbyAction(action){
+  if(action==='modePrev')cycleVRMode(-1);
+  else if(action==='modeNext')cycleVRMode(1);
+  else if(action==='mapPrev')cycleVRMap(-1);
+  else if(action==='mapNext')cycleVRMap(1);
+  else if(action==='ready'){const me=room?.players.find(p=>p.id===myId);send('ready',{ready:!me?.ready});}
+  else if(action==='start'){if(!isHost)return toast('Only the host can start the match.');send('vote',{mode:selectedVoteMode,map:selectedVoteMap});send('startRound');}
+  drawVRLobbyScreen();
+}
+function handleVRLobbySelect(controller){
+  if(!vrLobbyButtons.length)return;
+  const origin=new T.Vector3(),direction=new T.Vector3(),q=new T.Quaternion();
+  controller.getWorldPosition(origin);controller.getWorldQuaternion(q);direction.set(0,0,-1).applyQuaternion(q).normalize();
+  vrRaycaster.set(origin,direction);vrRaycaster.far=8;
+  const hits=vrRaycaster.intersectObjects(vrLobbyButtons,false);
+  if(hits.length){const action=hits[0].object.userData.action;if(action)doVRLobbyAction(action);}
+}
+function showVRLobby(){
+  if(!renderer.xr.isPresenting||!room)return;
+  setupVRLobby();vrLobbyGroup.visible=true;worldGroup.visible=false;document.body.classList.add('xr-lobby');
+  $('board').classList.add('hidden');$('profilePanel').classList.add('hidden');$('adminPanel').classList.add('hidden');
+  $('hud').classList.add('hidden');$('help').classList.add('hidden');$('objective').classList.add('hidden');$('topActions').classList.remove('hidden');
+  xrRig.position.set(0,0,0);xrRig.rotation.set(0,0,0);drawVRLobbyScreen();
+}
+function hideVRLobby(){vrLobbyGroup.visible=false;worldGroup.visible=true;document.body.classList.remove('xr-lobby');}
+
 function seeded(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
 function clearWorld(){while(worldGroup.children.length){const c=worldGroup.children.pop();if(c.geometry)c.geometry.dispose();}mineMeshes.clear();pushSurfaces.length=0;remoteAvatars.forEach(a=>scene.remove(a));remoteAvatars.clear();caveMonsterAvatars.forEach(a=>scene.remove(a));caveMonsterAvatars.clear();}
 function addPushSurface(x,y,z,hx,hy,hz){pushSurfaces.push({x,y,z,hx,hy,hz});}
@@ -505,7 +600,7 @@ function buildMineWorld(){
 }
 function buildWorld(mapName){
   clearWorld();
-  if(mapName==='The Mines'){buildMineWorld();return;}
+  if(mapName==='The Mines'){buildMineWorld();addAdminVent();return;}
   const info=MAPS.find(m=>m.name===mapName)||MAPS[0];
   scene.background.setHex(info.sky);scene.fog.color.setHex(info.sky);scene.fog.near=24;scene.fog.far=118;
 
@@ -618,7 +713,7 @@ function buildWorld(mapName){
   }
   if(localAvatar){scene.remove(localAvatar);localAvatar=null;}
   remoteAvatars.forEach(a=>scene.remove(a));remoteAvatars.clear();
-  makeLocalAvatar();applyRoomLighting(true);
+  makeLocalAvatar();applyRoomLighting(true);addAdminVent();
 }
 
 function addMonkeyNameTag(g,name){
@@ -752,6 +847,27 @@ function updateMineHint(){
   const shop=Math.hypot(player.x+11,player.z-184),crusher=Math.hypot(player.x+8,player.z-218);
   $('mineHint').textContent=shop<28?'Pickaxe Shop nearby · buy or equip your tool.':crusher<18?'Crusher nearby · sell everything in your backpack.':'Follow the glowing purple route markers. E / controller trigger mines an ore vein.';
 }
+function addAdminVent(){
+  adminVentPoint=currentMap==='The Mines'?{x:185,z:145}:{x:42,z:42};
+  adminVentGroup=new T.Group();worldGroup.add(adminVentGroup);
+  const door=mat(0x171b27,.3,0x482b77),glow=mat(0xc58bff,.2,0x6a2db4),metal=mat(0x7b8498,.55);
+  const x=adminVentPoint.x,z=adminVentPoint.z;
+  addMesh(adminVentGroup,new T.BoxGeometry(2.7,.28,2.7),metal,x,.08,z);
+  const ring=addMesh(adminVentGroup,new T.TorusGeometry(1.1,.16,8,24),glow,x,1.25,z);ring.rotation.x=Math.PI/2;
+  addMesh(adminVentGroup,new T.BoxGeometry(1.55,1.8,.18),door,x,1.1,z);
+  adminVentGroup.visible=!!isAdmin;
+  const center=currentMap==='The Mines'?{x:165,z:165}:{x:112,z:112};
+  adminPrivateGroup=new T.Group();adminPrivateGroup.position.set(center.x,0,center.z);worldGroup.add(adminPrivateGroup);
+  const privateFloor=mat(0x242338,.85),privateWall=mat(0x38344e,.9),privateGlow=mat(0xb6ff62,.25,0x5b8d2a);
+  addMesh(adminPrivateGroup,new T.BoxGeometry(22,.3,22),privateFloor,0,-.1,0);
+  addMesh(adminPrivateGroup,new T.BoxGeometry(22,5,.35),privateWall,0,2.5,-11);
+  addMesh(adminPrivateGroup,new T.BoxGeometry(.35,5,22),privateWall,-11,2.5,0);
+  addMesh(adminPrivateGroup,new T.BoxGeometry(.35,5,22),privateWall,11,2.5,0);
+  addMesh(adminPrivateGroup,new T.BoxGeometry(22,5,.35),privateWall,0,2.5,11);
+  for(let i=0;i<5;i++){const light=addMesh(adminPrivateGroup,new T.BoxGeometry(2,.08,.08),privateGlow,-8+i*4,4.6,-10.7);light.castShadow=false;}
+  addMesh(adminPrivateGroup,new T.BoxGeometry(3,1.2,1.2),door,0,.7,-6);
+  adminPrivateGroup.visible=!!(isAdmin&&inAdminZone);
+}
 function setObjective(){
   if(!inGame){$('objective').classList.add('hidden');return;}
   $('objective').classList.remove('hidden');let text='';
@@ -777,7 +893,7 @@ window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','A
   if(e.code==='KeyG'&&(currentMode==='ufc'||currentMode==='wwe'))attack(currentMode==='ufc'?'kick':'finisher');
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
-function interact(){if(!inGame||freezeControls)return;if(!['sandbox','solo_mines'].includes(currentMode))return toast('Nothing to mine here.');let best=null,dist=currentMode==='solo_mines'?5.2:3.2;for(const n of mineData){if(n.mined)continue;const d=Math.hypot(n.x-player.x,n.z-player.z);if(d<dist){best=n;dist=d;}}if(!best)return toast(currentMode==='solo_mines'?'No ore vein close enough. Get beside a glowing deposit.':'No crystal close enough. Find a glowing crystal.');send('mine',{nodeId:best.id});}
+function interact(){if(!inGame||freezeControls)return;if(isAdmin&&adminVentPoint&&Math.hypot(player.x-adminVentPoint.x,player.z-adminVentPoint.z)<4){send('adminVent');return;}if(!['sandbox','solo_mines'].includes(currentMode))return toast('Nothing to mine here.');let best=null,dist=currentMode==='solo_mines'?5.2:3.2;for(const n of mineData){if(n.mined)continue;const d=Math.hypot(n.x-player.x,n.z-player.z);if(d<dist){best=n;dist=d;}}if(!best)return toast(currentMode==='solo_mines'?'No ore vein close enough. Get beside a glowing deposit.':'No crystal close enough. Find a glowing crystal.');send('mine',{nodeId:best.id});}
 function attack(move){if(!inGame||freezeControls||attackCooldown>0)return;attackCooldown=.55;send('attack',{move});}
 function shoot(){if(!inGame||freezeControls)return;if(ammo<=0)return toast('Your gun is empty.');send('shoot');ammo=0;setObjective();}
 
@@ -841,7 +957,7 @@ function updateGorillaMovement(dt){
     const drag=Math.pow(.985,dt*60);player.vx*=drag;player.vz*=drag;
   }
   if(player.y<0){player.y=0;if(player.vy<0)player.vy=0;player.vx*=.88;player.vz*=.88;}
-  const bound=currentMode==='solo_mines'?196:48,depth=currentMode==='solo_mines'?246:43;player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));
+  const bound=inAdminZone?190:currentMode==='solo_mines'?196:48,depth=inAdminZone?190:currentMode==='solo_mines'?246:43;player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));
 }
 function update(dt){
   if(!inGame||freezeControls)return;
@@ -905,7 +1021,8 @@ async function enterVR(){
   renderer.xr.setReferenceSpaceType('local-floor');
   xrRig.position.set(player.x,player.y,player.z);xrRig.rotation.y=yaw;camera.position.set(0,0,0);resetHandTracking();
   await renderer.xr.setSession(session);
-  session.addEventListener('end',()=>{resetHandTracking();xrRig.position.set(0,0,0);xrRig.rotation.set(0,0,0);if(localAvatar)localAvatar.visible=true;$('vrButton').textContent='ENTER VR';});
+  if(room&&!inGame&&room.phase==='lobby')showVRLobby();else{document.body.classList.remove('xr-lobby');worldGroup.visible=true;vrLobbyGroup.visible=false;}
+  session.addEventListener('end',()=>{resetHandTracking();hideVRLobby();xrRig.position.set(0,0,0);xrRig.rotation.set(0,0,0);if(localAvatar)localAvatar.visible=true;$('vrButton').textContent='ENTER VR';if(room&&room.phase==='lobby')showBoard();});
   $('vrButton').textContent='EXIT VR';
 }
 $('vrButton').onclick=async()=>{try{await enterVR();}catch(e){console.error(e);toast('Could not start VR. Check that the page is HTTPS and WebXR is supported.');}};
