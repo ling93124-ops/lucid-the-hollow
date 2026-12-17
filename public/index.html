@@ -946,15 +946,14 @@ function handTouchesSurface(worldPos){
 }
 function resetHandTracking(){handSeen[0]=false;handSeen[1]=false;}
 function updateGorillaMovement(dt){
-  const pushLocal=new T.Vector3();let touching=false,floorTouch=false;
+  const pushLocal=new T.Vector3();let touching=false;
   for(let i=0;i<xrControllers.length;i++){
     const hand=xrControllers[i];hand.getWorldPosition(handWorld);
     const surface=handTouchesSurface(handWorld);
     const current=xrRig.worldToLocal(handWorld.clone());
     if(!handSeen[i]){handPrevious[i].copy(current);handSeen[i]=true;continue;}
     if(surface){
-      touching=true;if(surface==='floor')floorTouch=true;
-      // Move the body opposite the hand's movement while the hand is braced.
+      touching=true;
       const delta=handPrevious[i].clone().sub(current);
       if(delta.length()>.28)delta.setLength(.28);
       pushLocal.add(delta);
@@ -962,38 +961,35 @@ function updateGorillaMovement(dt){
     handPrevious[i].copy(current);
   }
   if(pushLocal.length()>.42)pushLocal.setLength(.42);
-  if(touching){
+  if(touching&&pushLocal.lengthSq()>1e-7&&dt>0){
     const worldDelta=pushLocal.clone().applyAxisAngle(new T.Vector3(0,1,0),yaw);
     player.x+=worldDelta.x;player.y+=worldDelta.y;player.z+=worldDelta.z;
-    if(pushLocal.lengthSq()>1e-7&&dt>0){
-      const impulse=worldDelta.clone().multiplyScalar(1/dt);
-      // Momentum comes from moving a braced hand backwards, like arm-swing locomotion.
-      player.vx=T.MathUtils.clamp(player.vx*.12+impulse.x*.88,-10,10);
-      player.vy=T.MathUtils.clamp(player.vy*.12+impulse.y*.88,-10,10);
-      player.vz=T.MathUtils.clamp(player.vz*.12+impulse.z*.88,-10,10);
-    }
-    if(floorTouch&&player.vy<0)player.vy=0;
-  }else{
-    // Thumbstick locomotion fallback for VR controllers; arm-swing remains available.
-    const session=renderer.xr.getSession();
-    const leftSource=session?.inputSources?.find(source=>source.handedness==='left'&&source.gamepad);
-    if(leftSource){
-      const axes=leftSource.gamepad.axes||[];
-      const sx=Math.abs(axes[2]||0)>Math.abs(axes[0]||0)?(axes[2]||0):(axes[0]||0);
-      const sy=Math.abs(axes[3]||0)>Math.abs(axes[1]||0)?(axes[3]||0):(axes[1]||0);
-      if(Math.abs(sx)>.15||Math.abs(sy)>.15){
-        const speed=5.5,forwardX=-Math.sin(yaw),forwardZ=-Math.cos(yaw),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw);
-        player.x+=(rightX*sx-forwardX*sy)*speed*dt;
-        player.z+=(rightZ*sx-forwardZ*sy)*speed*dt;
-        player.vx=0;player.vz=0;
-      }
-    }
-    player.vy-=9.8*dt;
-    player.x+=player.vx*dt;player.y+=player.vy*dt;player.z+=player.vz*dt;
-    const drag=Math.pow(.985,dt*60);player.vx*=drag;player.vz*=drag;
+    const impulse=worldDelta.clone().multiplyScalar(1/dt);
+    player.vx=T.MathUtils.clamp(player.vx*.12+impulse.x*.88,-10,10);
+    player.vy=T.MathUtils.clamp(player.vy*.12+impulse.y*.88,-10,10);
+    player.vz=T.MathUtils.clamp(player.vz*.12+impulse.z*.88,-10,10);
   }
+  // Apply thumbstick walking even while a hand is touching a surface.
+  const session=renderer.xr.getSession();
+  const leftSource=session?.inputSources?.find(source=>source.handedness==='left'&&source.gamepad);
+  if(leftSource){
+    const axes=leftSource.gamepad.axes||[];
+    const sx=Math.abs(axes[2]||0)>Math.abs(axes[0]||0)?(axes[2]||0):(axes[0]||0);
+    const sy=Math.abs(axes[3]||0)>Math.abs(axes[1]||0)?(axes[3]||0):(axes[1]||0);
+    if(Math.abs(sx)>.15||Math.abs(sy)>.15){
+      const speed=5.5,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+      player.x+=(rx*sx-fx*sy)*speed*dt;
+      player.z+=(rz*sx-fz*sy)*speed*dt;
+      player.vx=0;player.vz=0;
+    }
+  }
+  // Gravity must run every frame, including when a hand is braced but stationary.
+  player.vy-=9.8*dt;
+  player.x+=player.vx*dt;player.y+=player.vy*dt;player.z+=player.vz*dt;
+  const drag=Math.pow(.985,dt*60);player.vx*=drag;player.vz*=drag;
   if(player.y<0){player.y=0;if(player.vy<0)player.vy=0;player.vx*=.88;player.vz*=.88;}
-  const bound=inAdminZone?190:currentMode==='solo_mines'?196:48,depth=inAdminZone?190:currentMode==='solo_mines'?246:43;player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));
+  const bound=inAdminZone?190:currentMode==='solo_mines'?196:48,depth=inAdminZone?190:currentMode==='solo_mines'?246:43;
+  player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));
 }
 function update(dt){
   if(!inGame||freezeControls)return;
