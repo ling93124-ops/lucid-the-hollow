@@ -288,8 +288,10 @@ function connectRoom(){
 }
 function send(type,data={}){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type,...data}))}
 function updateBoard(){
- const lines=['LUCID: PRIMAL','ROOM '+(room?.code||'OFFLINE'),'MODE: '+mode.toUpperCase(),'MAP: '+map,'PLAYERS: '+(room?.players.length||1)+'/12','Vote from the Quest launcher before entering.'];
- const board=scene.children.find(o=>o.material?.map);
+ const me=getLocalPlayerState();
+ const role=me?.role==='monster'?'MONSTER':me?.role==='survivor'?'SURVIVOR':'BABOON';
+ const lines=['LUCID: PRIMAL','ROOM '+(room?.code||'OFFLINE'),'MODE: '+mode.toUpperCase(),'ROLE: '+role+' · HP: '+(me?.health??100),'Monster: swing your hands to punch','Grip near an arm/head, then pull to rip','Survivors: run, climb and evade'];
+ const board=scene?.children.find(o=>o.material?.map);
  if(board){board.material.map.dispose();board.material.map=makeTextTexture(lines);board.material.needsUpdate=true}
 }
 function setupControllers(){
