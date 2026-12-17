@@ -10,6 +10,7 @@ main{width:min(720px,100%);border:1px solid #435343;background:#101914ed;border-
 .kicker{letter-spacing:.2em;color:#b8d58d;font-size:11px;font-weight:900}.logo{font-size:clamp(38px,9vw,72px);line-height:1;font-weight:1000;letter-spacing:-.07em;margin:12px 0}.logo span{color:#c8ff75}
 p{color:#c3cebf;line-height:1.55}.notice{border:1px solid #667d4b;background:#1a2919;border-radius:14px;padding:14px;margin:20px 0}
 label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{font:inherit;border-radius:10px;padding:12px 14px;border:1px solid #52634c;background:#0b110d;color:#fff}input{width:100%}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}button{cursor:pointer;font-weight:850}button.primary{background:#c8ff75;color:#111a0b;border-color:#c8ff75}button:disabled{opacity:.45;cursor:not-allowed}#status{font-size:13px;color:#c8ff75;min-height:22px;margin-top:14px}.small{font-size:12px;color:#9eab9b}.hidden{display:none!important}
+#roster{margin-top:22px;border-top:1px solid #435343;padding-top:18px}#rosterHead{display:flex;justify-content:space-between;gap:12px;align-items:center}#rosterGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin-top:12px}.monster{padding:11px;text-align:left;background:#17231a;border:1px solid #435343;border-radius:12px;min-height:112px}.monster.selected{border:2px solid #c8ff75;background:#26371f}.monster.locked{opacity:.55}.monster b{display:block;color:#f5f7ed}.monster small{display:block;color:#aab8a3;margin-top:5px;line-height:1.35}.monster .unlock{color:#c8ff75;font-weight:800}#progress{height:8px;background:#29352a;border-radius:9px;overflow:hidden;margin-top:8px}#progressFill{height:100%;width:0;background:#c8ff75}
 </style>
 </head>
 <body>
@@ -21,19 +22,47 @@ label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{
  <label for="player">Baboon name</label><input id="player" maxlength="16" value="Player" autocomplete="nickname">
  <label for="code">Room code (leave blank to create a room)</label><input id="code" maxlength="6" placeholder="6-character code">
  <div class="actions"><button id="enter" class="primary">ENTER VR WORLD</button></div>
+ <section id="roster"><div id="rosterHead"><b>MONSTER ROSTER</b><span id="levelLabel" class="small">LEVEL 1</span></div><div class="small" id="xpLabel">0 / 100 XP to next level</div><div id="progress"><div id="progressFill"></div></div><div id="selectedLabel" class="small" style="margin-top:10px">Selected: Ling Ling</div><div id="rosterGrid"></div></section>
  <div id="status">Checking WebXR support…</div>
- <p class="small">Prototype milestone: VR locomotion, a physical test arena, room codes, live player positions and an in-world voting board. Full monster abilities, persistent accounts, mining progression and polished maps are still being built.</p>
+ <p class="small">Prototype: monster selection, local XP progression, room codes and VR arena. Progress is currently saved on this device only; full monster abilities and permanent online profiles are still in development.</p>
 </main>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
 
 const $=id=>document.getElementById(id), status=t=>{const el=$('status');if(el)el.textContent=t;};
 const profileKey='lucidPrimalProfile';
-const defaults={level:1,xp:0,lucidCoins:250,hollowCoins:250,lucidDiamonds:0,selectedMonster:0};
+const defaults={level:1,xp:0,lucidCoins:250,hollowCoins:250,lucidDiamonds:0,selectedMonster:0,ownedMonsters:[0]};
 let profile={...defaults};
 try{profile={...defaults,...JSON.parse(localStorage.getItem(profileKey)||'{}')}}catch{}
 let renderer,scene,camera,rig,world,ws,room,selfId,localAvatar;
-let mode='sandbox',map='Overgrown Jungle',ready=false;
+let mode='sandbox',map='Overgrown Jungle',ready=false,xpClock=0;
+const MONSTERS=[["Ling Ling","Banana Blitz","Stun nearby players with a banana burst.",0,10250824],["Shadow Kong","Shadow Dash","Burst forward in a short shadow dash.",10,2698040],["Mossback","Root Trap","Place a temporary root snare.",20,5466946],["Ember","Fire Trail","Leave a brief fiery trail behind you.",30,12144174],["Frostbite","Ice Blast","Release a slowing frost pulse.",40,8178137],["Crystal","Crystal Shield","Raise a short-lived crystal guard.",50,9140681],["Boulder","Ground Slam","Send out a short-range ground shockwave.",60,8484709],["Toxic","Poison Cloud","Create a brief poisonous-looking mist.",70,6986821],["Goldrush","Treasure Sense","Reveal nearby collectible points.",80,12884789],["Hellhound","Infernal Roar","Roar to briefly disrupt nearby players.",90,9318443],["Glitch","Teleport Error","Blink a short distance forward.",100,6060217],["Phantom","Phase Walk","Become briefly translucent.",110,10329017],["Brutus","Power Leap","Perform a stronger forward leap.",120,8409403],["Voltage","Chain Lightning","Send a short-range electric pulse.",130,10394674],["Abyss","Deep Dive","Briefly reduce visibility around you.",140,3165554],["King Kongor","Royal Command","Emit a powerful team-radius roar.",150,10254903],["Nightmare","False Sight","Create a brief decoy silhouette.",160,5780047],["Titan","Unstoppable","Gain a short burst of knockback resistance.",170,7829367],["Voidwalker","Rift Portal","Place a short-lived return marker.",180,4799368],["The Forgotten","Total Darkness","Create a brief darkness pulse.",190,2236455]];
+function saveProfile(){try{localStorage.setItem(profileKey,JSON.stringify(profile))}catch{}}
+function monsterUnlocked(index){return index===0||profile.level>=MONSTERS[index][3]||(profile.ownedMonsters||[]).includes(index)}
+function renderRoster(){
+ const grid=$('rosterGrid');if(!grid)return;grid.innerHTML='';
+ $('levelLabel').textContent='LEVEL '+profile.level;
+ const into=profile.xp%100;$('xpLabel').textContent=into+' / 100 XP to next level';
+ $('progressFill').style.width=into+'%';
+ $('selectedLabel').textContent='Selected: '+MONSTERS[profile.selectedMonster||0][0]+' — '+MONSTERS[profile.selectedMonster||0][2];
+ MONSTERS.forEach((m,i)=>{
+  const unlocked=monsterUnlocked(i),b=document.createElement('button');
+  b.className='monster'+(profile.selectedMonster===i?' selected':'')+(!unlocked?' locked':'');
+  b.disabled=!unlocked;b.innerHTML='<b>'+m[0]+'</b><small>'+m[1]+'</small><small>'+m[2]+'</small><small class="unlock">'+(unlocked?(profile.selectedMonster===i?'SELECTED':'UNLOCKED'):'UNLOCKS AT LEVEL '+m[3])+'</small>';
+  b.addEventListener('click',()=>{if(!monsterUnlocked(i))return;profile.selectedMonster=i;saveProfile();renderRoster();});
+  grid.appendChild(b);
+ });
+}
+function awardPlayXP(dt){
+ xpClock+=dt;if(xpClock<60)return;
+ const earned=Math.floor(xpClock/60);xpClock-=earned*60;
+ profile.xp+=earned;
+ const nextLevel=Math.min(1000,Math.floor(profile.xp/100)+1);
+ if(nextLevel>profile.level){profile.level=nextLevel;status('LEVEL UP! You reached level '+profile.level+'!');}
+ saveProfile();renderRoster();
+}
+
+renderRoster();
 const colliders=[],remotePlayers=new Map(),hands=[],boardTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
 let velocity=new THREE.Vector3(),grounded=true,handInitialized=false,moveAccumulator=0;
 const clock=new THREE.Clock();
@@ -118,12 +147,20 @@ function createVotingTargets(){
  MODES.forEach((item,i)=>addTarget(item[0],-1.85+(i%4)*1.23,3.15-Math.floor(i/4)*.58,'mode',item[1],1.12));
  MAPS.forEach((item,i)=>addTarget(item.replace('Overgrown ','').replace('Crystal ','').replace('Abandoned ',''),-1.9+i*.95,1.95,'map',item,.88));
 }
-function makeLeglessCharacter(color=0x9c6a48){
+function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
+ const info=monsterIndex>=0?MONSTERS[monsterIndex]:null;
+ if(info)color=info[4];
  const g=new THREE.Group();
  const mat=new THREE.MeshStandardMaterial({color,roughness:.9});
  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.65,5,8),mat);body.position.y=.95;g.add(body);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),mat);head.position.set(0,1.55,-.03);g.add(head);
  const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshStandardMaterial({color:0x60483e}));muzzle.position.set(0,1.48,-.25);g.add(muzzle);
+ if(monsterIndex>=0){
+  const accent=new THREE.MeshStandardMaterial({color:0xc8ff75,roughness:.7});
+  if([1,9,16,18].includes(monsterIndex)){const hornGeo=new THREE.ConeGeometry(.12,.34,7);for(const side of [-1,1]){const horn=new THREE.Mesh(hornGeo,mat);horn.position.set(side*.18,1.83,-.02);horn.rotation.z=side*-.22;g.add(horn)}}
+  if([5,8,13,18].includes(monsterIndex)){const ring=new THREE.Mesh(new THREE.TorusGeometry(.36,.055,7,18),accent);ring.position.y=1.57;g.add(ring)}
+  if([10,11,14,19].includes(monsterIndex)){const aura=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshBasicMaterial({color:info[4],transparent:true,opacity:.13,wireframe:true}));aura.position.y=1.08;g.add(aura)}
+ }
  for(const side of [-1,1]){
   // Gorilla-tag-style floating baboon: long arms, no legs.
   const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.72,5,8),mat);
@@ -150,7 +187,7 @@ function connectRoom(){
   ws.onopen=()=>ws.send(JSON.stringify({type:$('code').value.trim()?'join':'create',code:$('code').value.trim().toUpperCase(),name:$('player').value,profile}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
    if(m.type==='error'){status(m.message);reject(new Error(m.message));return}
-   if(m.type==='joined'){selfId=m.selfId;room=m.room;status('Room '+room.code+' ready · '+room.players.length+'/12');resolve();return}
+   if(m.type==='joined'){selfId=m.selfId;room=m.room;if(m.profile){profile={...profile,...m.profile};saveProfile();renderRoster()}status('Room '+room.code+' ready · '+room.players.length+'/12');resolve();return}
    if(m.type==='room'){room=m.room;setStatusFromRoom();room.players.forEach(makeRemote);return}
    if(m.type==='positions'){m.players.forEach(p=>{if(p.id!==selfId)makeRemote(p)})}
   };
@@ -236,7 +273,7 @@ function handPushAndPhysics(dt){
 }
 function startRenderLoop(){
  renderer.setAnimationLoop((time,frame)=>{
-  const dt=Math.min(clock.getDelta(),.04);
+  const dt=Math.min(clock.getDelta(),.04);if(renderer.xr.isPresenting)awardPlayXP(dt);
   if(renderer.xr.isPresenting){handleBoardInput();handPushAndPhysics(dt)}
   moveAccumulator+=dt;
   if(moveAccumulator>.08&&renderer.xr.isPresenting){
@@ -262,7 +299,7 @@ async function startVR(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  document.body.innerHTML='';document.body.style.cssText='margin:0;overflow:hidden;background:#000';
  document.body.appendChild(renderer.domElement);
- scene.add(world);makeArena();localAvatar=makeLeglessCharacter(0x9c6a48);scene.add(localAvatar);setupControllers();
+ scene.add(world);makeArena();localAvatar=(['sandbox','hide_seek','hunt','bounty','lights_out'].includes(mode)?makeMonsterAvatar(profile.selectedMonster||0):makePlayerAvatar());scene.add(localAvatar);setupControllers();
  // Camera height is supplied by the headset; the rig itself remains on the ground.
  camera.position.set(0,0,0);rig.position.set(0,0,0);
  try{
