@@ -1043,7 +1043,8 @@ $('sellMineOres').onclick=()=>send('sellOres');
 $('mineNearestOre').onclick=interact;
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2800);}
 $('playerName').value=localStorage.getItem('lucid_name')||'';$('playerName').addEventListener('change',()=>localStorage.setItem('lucid_name',$('playerName').value.trim()));
-renderProfileBits();renderMiningUI();renderCurrencyBalances();connect();
+connect();
+try{renderProfileBits();renderMiningUI();renderCurrencyBalances();}catch(e){console.error('LUCID startup UI error:',e);}
 // Register the PWA shell when hosted on HTTPS (required for normal PWA installation).
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('LUCID service worker:',err)));}
 // Meta's immersive WebXR PWA launch provides a user activation when the app icon is opened.
