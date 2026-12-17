@@ -1,81 +1,200 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090b10">
-<title>LUCID: PRIMAL</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b0b"><title>LUCID: PRIMAL — VR Only</title>
 <style>
-:root{color-scheme:dark;--bg:#090b10;--panel:#151a22;--line:#343d4c;--text:#f4f6fb;--muted:#a6b0c0;--lime:#c5ff68;--violet:#a88bff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 20%,#263526 0,#111720 40%,var(--bg) 78%);color:var(--text);font:15px/1.45 system-ui,Segoe UI,sans-serif;min-height:100vh}
-main{width:min(1120px,94vw);margin:0 auto;padding:36px 0 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-size:clamp(36px,7vw,72px);font-weight:1000;letter-spacing:-.07em;line-height:.95}.brand span{color:var(--lime)}.tag{color:var(--muted);letter-spacing:.18em;text-transform:uppercase;font-size:11px;font-weight:800}
-.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-top:24px}.panel{background:#121822eF;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 20px 70px #0006}.title{font-weight:900;font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}input,button,select{font:inherit;border-radius:10px;border:1px solid var(--line);padding:11px 13px;background:#0b1017;color:var(--text)}input{width:100%;margin:7px 0}button{cursor:pointer;font-weight:800}button:hover{border-color:var(--lime)}button.primary{background:var(--lime);color:#10150a;border-color:var(--lime)}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}.currency{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.currency div{background:#0b1017;border:1px solid var(--line);border-radius:12px;padding:11px}.currency b{display:block;color:var(--lime);font-size:19px}.currency small{color:var(--muted)}.board{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choice{padding:12px;text-align:left;background:#0c121a}.choice.active{border-color:var(--lime);box-shadow:inset 0 0 0 1px var(--lime)}.players{display:grid;gap:7px}.player{display:flex;justify-content:space-between;padding:8px 10px;background:#0b1017;border-radius:9px}.status{font-size:12px;color:var(--muted);margin-top:12px}.hidden{display:none!important}.wide{width:100%}.section{margin-top:18px}.note{font-size:12px;color:var(--muted);margin-top:12px}
-@media(max-width:760px){.grid{grid-template-columns:1fr}.currency{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+:root{color-scheme:dark;font-family:system-ui,Segoe UI,sans-serif;background:#070b0b;color:#f5f7ed}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 20%,#263d2b,#101914 48%,#070b0b 85%);display:grid;place-items:center;padding:20px}
+main{width:min(720px,100%);border:1px solid #435343;background:#101914ed;border-radius:22px;padding:clamp(22px,5vw,42px);box-shadow:0 24px 100px #0009}
+.kicker{letter-spacing:.2em;color:#b8d58d;font-size:11px;font-weight:900}.logo{font-size:clamp(38px,9vw,72px);line-height:1;font-weight:1000;letter-spacing:-.07em;margin:12px 0}.logo span{color:#c8ff75}
+p{color:#c3cebf;line-height:1.55}.notice{border:1px solid #667d4b;background:#1a2919;border-radius:14px;padding:14px;margin:20px 0}
+label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{font:inherit;border-radius:10px;padding:12px 14px;border:1px solid #52634c;background:#0b110d;color:#fff}input{width:100%}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}button{cursor:pointer;font-weight:850}button.primary{background:#c8ff75;color:#111a0b;border-color:#c8ff75}button:disabled{opacity:.45;cursor:not-allowed}#status{font-size:13px;color:#c8ff75;min-height:22px;margin-top:14px}.small{font-size:12px;color:#9eab9b}.hidden{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><div><div class="tag">A new world is waking up</div><div class="brand">LUCID<span>:</span> PRIMAL</div><p class="muted">Swing. Survive. Explore. Become the legend.</p></div><div class="tag">WebXR multiplayer prototype</div></div>
-  <section class="grid">
-    <div class="panel">
-      <h2 class="title">Enter the wild</h2>
-      <label class="muted" for="name">Baboon name</label><input id="name" maxlength="16" value="Player">
-      <div class="row"><button id="create" class="primary">Create room</button><button id="join">Join room</button></div>
-      <input id="code" maxlength="6" placeholder="6-character room code">
-      <div class="status" id="status">Not connected.</div>
-      <div class="section"><h3 class="title">Your currencies</h3><div class="currency">
-        <div><b id="lucid">250</b><small>Lucid Coins</small></div>
-        <div><b id="hollow">250</b><small>Hollow Coins</small></div>
-        <div><b id="diamonds">0</b><small>Lucid Diamonds</small></div>
-      </div></div>
-      <p class="note">Your old LUCID game is untouched. This prototype keeps balances locally for now; account sync and durable saves are a later backend milestone.</p>
-    </div>
-    <div class="panel">
-      <h2 class="title">The voting board</h2>
-      <div class="muted">Choose a mode and map. Your room's votes update live.</div>
-      <div class="section"><div class="tag">Game modes</div><div class="board" id="modes">
-        <button class="choice active" data-mode="sandbox">Sandbox</button>
-        <button class="choice" data-mode="hide_seek">Be the Monster · Hide & Seek</button>
-        <button class="choice" data-mode="hunt">Be the Monster · Hunt</button>
-        <button class="choice" data-mode="bounty">Be the Monster · Bounty</button>
-        <button class="choice" data-mode="lights_out">Be the Monster · Lights Out</button>
-        <button class="choice" data-mode="ufc">Fight · UFC</button>
-        <button class="choice" data-mode="wwe">Fight · WWE</button>
-        <button class="choice" data-mode="cave">Cave · Mining</button>
-      </div></div>
-      <div class="section"><div class="tag">Maps</div><div class="board" id="maps">
-        <button class="choice active" data-map="Overgrown Jungle">Overgrown Jungle</button>
-        <button class="choice" data-map="Crystal Caverns">Crystal Caverns</button>
-        <button class="choice" data-map="The Facility">The Facility</button>
-        <button class="choice" data-map="Frostbite Ridge">Frostbite Ridge</button>
-        <button class="choice" data-map="Abandoned Park">Abandoned Park</button>
-      </div></div>
-      <div class="section row"><button id="vote" class="primary" disabled>Submit vote</button><button id="ready" disabled>Ready up</button></div>
-    </div>
-  </section>
-  <section class="grid">
-    <div class="panel"><h2 class="title">Room roster <span id="roomcode" class="muted"></span></h2><div id="players" class="players"><div class="muted">Create or join a room to see players.</div></div></div>
-    <div class="panel"><h2 class="title">Monster collection</h2><p class="muted">Ling Ling is your starter. Unlock one new monster every 10 levels. Monsters can only be selected in Sandbox and Be the Monster — never in UFC, WWE, or Cave.</p><div class="player"><span>Ling Ling</span><b>UNLOCKED</b></div><div class="player"><span>Shadow Kong</span><span>Level 10</span></div><div class="player"><span>Mossback</span><span>Level 20</span></div><div class="player"><span>18 more monsters</span><span>Up to level 190</span></div><p class="note">This is an early lobby foundation. The 3D baboon, full roster abilities, maps, locomotion, mining, quests, and combat are not implemented in this first commit yet.</p></div>
-  </section>
+ <div class="kicker">META QUEST · WEBXR · MULTIPLAYER</div>
+ <div class="logo">LUCID<span>:</span> PRIMAL</div>
+ <p>A wild VR world built around arm-swing movement. Your headset and VR controllers are your body. There is no desktop gameplay mode.</p>
+ <div class="notice"><b>VR headset required</b><br><span class="small">Open this page in the Meta Quest Browser on Quest 2, Quest 3 or Quest 3S. Enter immersive VR to play. On a PC this page is only a launcher/diagnostics screen.</span></div>
+ <label for="player">Baboon name</label><input id="player" maxlength="16" value="Player" autocomplete="nickname">
+ <label for="code">Room code (leave blank to create a room)</label><input id="code" maxlength="6" placeholder="6-character code">
+ <div class="actions"><button id="enter" class="primary">ENTER VR WORLD</button></div>
+ <div id="status">Checking WebXR support…</div>
+ <p class="small">Prototype milestone: VR locomotion, a physical test arena, room codes, live player positions and an in-world voting board. Full monster abilities, persistent accounts, mining progression and polished maps are still being built.</p>
 </main>
-<script>
-const profileKey="lucidPrimalProfile";
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
+
+const $=id=>document.getElementById(id), status=t=>$('status').textContent=t;
+const profileKey='lucidPrimalProfile';
 const defaults={level:1,xp:0,lucidCoins:250,hollowCoins:250,lucidDiamonds:0,selectedMonster:0};
-let profile={...defaults,...JSON.parse(localStorage.getItem(profileKey)||"{}")};
-let ws=null,selfId=null,room=null,mode="sandbox",map="Overgrown Jungle",isReady=false;
-const $=id=>document.getElementById(id);
-function save(){localStorage.setItem(profileKey,JSON.stringify(profile));$("lucid").textContent=profile.lucidCoins.toLocaleString();$("hollow").textContent=profile.hollowCoins.toLocaleString();$("diamonds").textContent=profile.lucidDiamonds.toLocaleString()}
-function status(t){$("status").textContent=t}
-function connect(action){if(ws&&ws.readyState===WebSocket.OPEN){sendJoin(action);return}const scheme=location.protocol==="https:"?"wss":"ws";ws=new WebSocket(scheme+"://"+location.host);ws.onopen=()=>sendJoin(action);ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.type==="error"){status(m.message);return}if(m.type==="joined"){selfId=m.selfId;room=m.room;$("roomcode").textContent="· "+room.code;$("vote").disabled=false;$("ready").disabled=false;status("Connected to room "+room.code);render();return}if(m.type==="room"){room=m.room;render()}};ws.onclose=()=>status("Disconnected. Reconnect by joining your room again.") ;ws.onerror=()=>status("Connection error. Is the game server running?")}
-function sendJoin(action){if(!ws||ws.readyState!==WebSocket.OPEN)return;ws.send(JSON.stringify({type:action,name:$("name").value,code:$("code").value.toUpperCase(),profile}))}
-function render(){if(!room)return;$("players").innerHTML=room.players.map(p=>'<div class="player"><span>'+escapeHtml(p.name)+(p.id===selfId?' (you)':'')+'</span><span>Lv. '+p.level+(p.ready?' · READY':'')+'</span></div>').join("")||"No players";mode=room.mode;map=room.map;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));document.querySelectorAll("[data-map]").forEach(b=>b.classList.toggle("active",b.dataset.map===map))}
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-$("create").onclick=()=>connect("create");$("join").onclick=()=>{if($("code").value.trim().length!==6){status("Enter a 6-character room code.");return}connect("join")};
-document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b))});
-document.querySelectorAll("[data-map]").forEach(b=>b.onclick=()=>{map=b.dataset.map;document.querySelectorAll("[data-map]").forEach(x=>x.classList.toggle("active",x===b))});
-$("vote").onclick=()=>{if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"vote",mode,map}))};
-$("ready").onclick=()=>{isReady=!isReady;if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"ready",ready:isReady}));$("ready").textContent=isReady?"Unready":"Ready up"};
-save();
+let profile={...defaults};
+try{profile={...defaults,...JSON.parse(localStorage.getItem(profileKey)||'{}')}}catch{}
+let renderer,scene,camera,rig,world,ws,room,selfId;
+let mode='sandbox',map='Overgrown Jungle',ready=false;
+const colliders=[],remotePlayers=new Map(),hands=[],handLast=[new THREE.Vector3(),new THREE.Vector3()];
+let velocity=new THREE.Vector3(),grounded=true,lastTime=0,moveAccumulator=0;
+const clock=new THREE.Clock();
+const tempMatrix=new THREE.Matrix4(),raycaster=new THREE.Raycaster();
+const MODES=[['Sandbox','sandbox'],['Hide & Seek','hide_seek'],['Hunt','hunt'],['Bounty','bounty'],['Lights Out','lights_out'],['UFC','ufc'],['WWE','wwe'],['Cave','cave']];
+const MAPS=['Overgrown Jungle','Crystal Caverns','The Facility','Frostbite Ridge','Abandoned Park'];
+function makeTextTexture(lines,width=1024,height=512){
+ const c=document.createElement('canvas');c.width=width;c.height=height;const x=c.getContext('2d');
+ x.fillStyle='#101a13';x.fillRect(0,0,width,height);x.strokeStyle='#c8ff75';x.lineWidth=12;x.strokeRect(8,8,width-16,height-16);
+ x.textAlign='center';x.fillStyle='#c8ff75';x.font='900 62px system-ui';x.fillText(lines[0],width/2,90);
+ x.fillStyle='#eef4e8';x.font='700 36px system-ui';
+ lines.slice(1).forEach((line,i)=>x.fillText(line,width/2,165+i*56));
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+function addBox(x,y,z,sx,sy,sz,color,solid=true){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),new THREE.MeshStandardMaterial({color,roughness:.92}));
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+ if(solid){m.updateMatrixWorld();colliders.push(m)}return m;
+}
+function addTree(x,z,scale=1){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*scale,.28*scale,2.4*scale,7),new THREE.MeshStandardMaterial({color:0x59402a}));
+ trunk.position.set(x,1.2*scale,z);trunk.castShadow=true;scene.add(trunk);
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.25*scale,1),new THREE.MeshStandardMaterial({color:0x315b36,roughness:1}));
+ crown.position.set(x,2.8*scale,z);crown.castShadow=true;scene.add(crown);
+ // Trunk and canopy are solid simplified collision volumes.
+ colliders.push(trunk,crown);
+}
+function makeArena(){
+ scene.background=new THREE.Color(0x9ab59b);scene.fog=new THREE.Fog(0x9ab59b,24,75);
+ const hemi=new THREE.HemisphereLight(0xdff3ff,0x35402c,2.1);scene.add(hemi);
+ const sun=new THREE.DirectionalLight(0xfff1d2,2.3);sun.position.set(-8,18,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({color:0x496b43,roughness:1}));
+ floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=-.04;scene.add(floor);
+ // Fixed arena boundaries and chunky climbable platforms; no decorative floating geometry.
+ addBox(0,2,-22,46,4,1,0x394b35);addBox(0,2,22,46,4,1,0x394b35);
+ addBox(-22,2,0,1,4,44,0x394b35);addBox(22,2,0,1,4,44,0x394b35);
+ addBox(-7,.65,-5,4,1.3,4,0x7d6544);addBox(7,1.05,-9,4,2.1,4,0x786044);
+ addBox(0,2.0,-14,7,.8,3,0x566d48);addBox(-12,1.5,7,3,3,3,0x6a5941);
+ addBox(12,1.1,8,4,2.2,4,0x6a5941);addBox(0,.35,9,6,.7,3,0x7d6544);
+ [[-17,-15],[-15,14],[16,-14],[17,15],[-3,-18],[4,17]].forEach(p=>addTree(p[0],p[1],1.2));
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(5.2,3.3),new THREE.MeshBasicMaterial({map:makeTextTexture(['LUCID: PRIMAL','VOTING BOARD','Mode + map voting is live','Use the launcher to create/join a room','Stand on the ground. Push off surfaces to move.']),side:THREE.DoubleSide}));
+ board.position.set(0,3.5,-7);scene.add(board);
+ // Visible, fixed ground markers help players judge their height.
+ const ring=new THREE.Mesh(new THREE.RingGeometry(1.2,1.28,48),new THREE.MeshBasicMaterial({color:0xc8ff75,side:THREE.DoubleSide}));
+ ring.rotation.x=-Math.PI/2;ring.position.y=.015;scene.add(ring);
+}
+function makeBaboon(color=0x9c6a48){
+ const g=new THREE.Group();
+ const mat=new THREE.MeshStandardMaterial({color,roughness:.9});
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.65,5,8),mat);body.position.y=.95;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),mat);head.position.set(0,1.55,-.03);g.add(head);
+ const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshStandardMaterial({color:0x60483e}));muzzle.position.set(0,1.48,-.25);g.add(muzzle);
+ for(const side of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,4,7),mat);arm.position.set(side*.39,1.02,-.05);arm.rotation.z=side*.45;g.add(arm);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.35,4,7),mat);leg.position.set(side*.17,.32,0);g.add(leg);
+ }
+ return g;
+}
+function makeRemote(p){
+ let g=remotePlayers.get(p.id);if(!g){g=makeBaboon(0x8e9c79);scene.add(g);remotePlayers.set(p.id,g)}
+ g.position.set(p.x,Math.max(0,p.y-1.6),p.z);
+}
+function setStatusFromRoom(){if(room)status('VR connected · Room '+room.code+' · '+room.players.length+'/12 players')}
+function connectRoom(){
+ return new Promise((resolve,reject)=>{
+  const scheme=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(scheme+'://'+location.host);
+  ws.onopen=()=>ws.send(JSON.stringify({type:$('code').value.trim()?'join':'create',code:$('code').value.trim().toUpperCase(),name:$('player').value,profile}));
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+   if(m.type==='error'){status(m.message);reject(new Error(m.message));return}
+   if(m.type==='joined'){selfId=m.selfId;room=m.room;status('Room '+room.code+' ready · '+room.players.length+'/12');resolve();return}
+   if(m.type==='room'){room=m.room;setStatusFromRoom();room.players.forEach(makeRemote);return}
+   if(m.type==='positions'){m.players.forEach(p=>{if(p.id!==selfId)makeRemote(p)})}
+  };
+  ws.onerror=()=>{status('Multiplayer connection failed. Check the server and try again.');reject(new Error('WebSocket connection failed'))};
+  ws.onclose=()=>status('Disconnected from multiplayer server.');
+ });
+}
+function send(type,data={}){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type,...data}))}
+function updateBoard(){
+ const lines=['LUCID: PRIMAL','ROOM '+(room?.code||'OFFLINE'),'MODE: '+mode.toUpperCase(),'MAP: '+map,'PLAYERS: '+(room?.players.length||1)+'/12','Vote from the Quest launcher before entering.'];
+ const board=scene.children.find(o=>o.material?.map);
+ if(board){board.material.map.dispose();board.material.map=makeTextTexture(lines);board.material.needsUpdate=true}
+}
+function setupControllers(){
+ for(let i=0;i<2;i++){
+  const c=renderer.xr.getController(i);c.userData.index=i;scene.add(c);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),new THREE.MeshStandardMaterial({color:0xc8ff75,roughness:.5}));
+  c.add(hand);hands.push(c);
+ }
+}
+function controllerWorldPosition(controller){
+ const p=new THREE.Vector3();controller.getWorldPosition(p);return p;
+}
+function handPushAndPhysics(dt){
+ const xrFrame=renderer.xr.getFrame();const session=renderer.xr.getSession();
+ if(!xrFrame||!session)return;
+ let push=new THREE.Vector3(),leftFloor=false,rightFloor=false;
+ hands.forEach((controller,i)=>{
+  const pos=controllerWorldPosition(controller),delta=pos.clone().sub(handLast[i]);
+  // Sphere-like contact test: only push from a surface when the hand is actually near it.
+  let touching=false;
+  for(const collider of colliders){
+   const box=new THREE.Box3().setFromObject(collider).expandByScalar(.14);
+   if(box.containsPoint(pos)){touching=true;break}
+  }
+  if(touching){
+   // Move the entire tracked rig opposite the hand's real movement.
+   push.addScaledVector(delta,-1);
+   if(pos.y<.24&&delta.y<-.012){if(i===0)leftFloor=true;else rightFloor=true}
+  }
+  handLast[i].copy(pos);
+ });
+ push.y=0; // Hand contact propels horizontally; vertical lift is reserved for an intentional two-hand floor push.
+ rig.position.add(push);
+ if(leftFloor&&rightFloor&&velocity.y<=0){velocity.y=4.2;grounded=false}
+ velocity.y-=9.81*dt;
+ rig.position.y+=velocity.y*dt;
+ if(rig.position.y<0){rig.position.y=0;velocity.y=0;grounded=true}
+ // Hard safety bounds prevent runaway impulses and the classic sky-floating bug.
+ rig.position.x=THREE.MathUtils.clamp(rig.position.x,-19.5,19.5);
+ rig.position.z=THREE.MathUtils.clamp(rig.position.z,-19.5,19.5);
+ rig.position.y=THREE.MathUtils.clamp(rig.position.y,0,3.5);
+}
+function startRenderLoop(){
+ renderer.setAnimationLoop((time,frame)=>{
+  const dt=Math.min(clock.getDelta(),.035);
+  if(renderer.xr.isPresenting)handPushAndPhysics(dt);
+  moveAccumulator+=dt;
+  if(moveAccumulator>.08&&renderer.xr.isPresenting){
+   moveAccumulator=0;const p=camera.getWorldPosition(new THREE.Vector3());send('move',{x:p.x,y:p.y,z:p.z});
+  }
+  renderer.render(scene,camera);
+ });
+}
+async function startVR(){
+ if(!navigator.xr){status('WebXR is unavailable. Open this site in Meta Quest Browser over HTTPS.');return}
+ let supported=false;try{supported=await navigator.xr.isSessionSupported('immersive-vr')}catch{}
+ if(!supported){status('Immersive VR is not supported here. Use Meta Quest Browser on Quest 2/3/3S.');return}
+ $('enter').disabled=true;status('Connecting to your room…');
+ try{await connectRoom()}catch{$('enter').disabled=false;return}
+ scene=new THREE.Scene();world=new THREE.Group();scene.add(world);
+ camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,120);
+ rig=new THREE.Group();scene.add(rig);rig.add(camera);
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
+ renderer.xr.enabled=true;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ document.body.innerHTML='';document.body.style.cssText='margin:0;overflow:hidden;background:#000';
+ document.body.appendChild(renderer.domElement);
+ scene.add(world);makeArena();setupControllers();
+ // Camera height is supplied by the headset; the rig itself remains on the ground.
+ camera.position.set(0,0,0);rig.position.set(0,0,0);
+ try{
+  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+  await renderer.xr.setSession(session);
+  session.addEventListener('end',()=>location.reload());
+  status('');startRenderLoop();
+ }catch(e){status('Could not start VR: '+e.message);location.reload()}
+}
+$('enter').addEventListener('click',startVR);
+if(!navigator.xr)status('No WebXR detected. Open in the Meta Quest Browser over HTTPS.');
+else navigator.xr.isSessionSupported('immersive-vr').then(ok=>status(ok?'Quest VR detected. Ready to enter.':'No immersive VR headset detected.'));
+addEventListener('resize',()=>{if(camera&&renderer){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}});
 </script>
-</body>
-</html>
+</body></html>
