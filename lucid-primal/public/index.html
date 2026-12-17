@@ -35,7 +35,7 @@ try{profile={...defaults,...JSON.parse(localStorage.getItem(profileKey)||'{}')}}
 let renderer,scene,camera,rig,world,ws,room,selfId;
 let mode='sandbox',map='Overgrown Jungle',ready=false;
 const colliders=[],remotePlayers=new Map(),hands=[],handLast=[new THREE.Vector3(),new THREE.Vector3()];
-let velocity=new THREE.Vector3(),grounded=true,lastTime=0,moveAccumulator=0;
+let velocity=new THREE.Vector3(),grounded=true,handInitialized=false,moveAccumulator=0;
 const clock=new THREE.Clock();
 const tempMatrix=new THREE.Matrix4(),raycaster=new THREE.Raycaster();
 const MODES=[['Sandbox','sandbox'],['Hide & Seek','hide_seek'],['Hunt','hunt'],['Bounty','bounty'],['Lights Out','lights_out'],['UFC','ufc'],['WWE','wwe'],['Cave','cave']];
@@ -130,6 +130,10 @@ function controllerWorldPosition(controller){
 function handPushAndPhysics(dt){
  const xrFrame=renderer.xr.getFrame();const session=renderer.xr.getSession();
  if(!xrFrame||!session)return;
+ if(!handInitialized){
+  hands.forEach((controller,i)=>handLast[i].copy(controllerWorldPosition(controller).sub(rig.position)));
+  handInitialized=true;return;
+ }
  let push=new THREE.Vector3(),leftFloor=false,rightFloor=false;
  hands.forEach((controller,i)=>{
   const pos=controllerWorldPosition(controller);
@@ -142,8 +146,12 @@ function handPushAndPhysics(dt){
    if(box.containsPoint(pos)){touching=true;break}
   }
   if(touching){
-   push.addScaledVector(delta,-1);
-   if(pos.y<.24&&delta.y<-.012){if(i===0)leftFloor=true;else rightFloor=true}
+   if(pos.y<.24){
+    push.x-=delta.x;push.z-=delta.z;
+    if(delta.y<-.012){if(i===0)leftFloor=true;else rightFloor=true}
+   }else{
+    push.addScaledVector(delta,-1);
+   }
   }
   handLast[i].copy(localPos);
  });
