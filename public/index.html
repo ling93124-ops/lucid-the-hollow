@@ -324,7 +324,7 @@ function handleMessage(m){
     case 'roomPaused': freezeControls=!!m.paused||isEliminated;toast(m.message);break;
     case 'mineResult':
       if(m.ok){if(m.mining)acceptMiningProfile(m.mining);else if(m.ore){miningProfile.inventory[m.ore]=(miningProfile.inventory[m.ore]||0)+1;saveMiningProfile();}profile.ores+=1;localOres=profile.ores;awardXP(m.xp||12,m.message);updateQuest('mines');}else toast(m.message||'Could not mine that deposit.');break;
-    case 'miningUpdate': case 'sellResult': if(m.mining)acceptMiningProfile(m.mining);toast(m.message||'Mining kit updated.');break;
+    case 'miningUpdate': case 'sellResult': if(m.mining)acceptMiningProfile(m.mining);if(Number.isInteger(m.selectedMonster)){profile.selectedMonster=m.selectedMonster;saveProfile();}toast(m.message||'Mining kit updated.');break;
     case 'playerDamaged': setMiningHealth(m.health);toast(m.message||'A cave monster hit you!');break;
     case 'mineChanged': {const node=mineData.find(n=>n.id===m.nodeId);if(node)node.mined=true;if(mineMeshes.has(m.nodeId))mineMeshes.get(m.nodeId).visible=false;break;}
     case 'attackResult': case 'shootResult': toast(m.message);break;
@@ -337,8 +337,12 @@ function handleMessage(m){
     case 'leftRoom': room=null;roomCode='';inGame=false;showLanding();break;
     case 'error': toast(m.message);break;
     case 'adminAuth':
-      if(m.ok){$('adminLoginView').classList.add('hidden');$('adminControls').classList.remove('hidden');$('adminMessage').textContent=m.message;}
-      else $('adminMessage').textContent=m.message;break;
+      if(m.ok){isAdmin=true;$('adminLoginView').classList.add('hidden');$('adminControls').classList.remove('hidden');$('adminMessage').textContent=m.message;if(inGame)addAdminVent();}
+      else {if(m.pending)$('adminSecondStep').classList.remove('hidden');$('adminMessage').textContent=m.message;}break;
+    case 'currencyUpdate': if(m.mining)acceptMiningProfile(m.mining);toast(m.message||'Wallet updated.');break;
+    case 'adminVentResult':
+      if(m.ok){inAdminZone=!!m.inside;player.x=m.x||0;player.y=m.y||0;player.z=m.z||0;player.vx=player.vy=player.vz=0;if(renderer.xr.isPresenting)xrRig.position.set(player.x,player.y,player.z);if(adminPrivateGroup)adminPrivateGroup.visible=inAdminZone;toast(m.message);}
+      else toast(m.message||'Vent access denied.');break;
     case 'adminRooms': renderAdminRooms(m.rooms||[],m.totalPlayers||0);break;
     case 'adminNotice': $('adminMessage').textContent=m.message;break;
   }
@@ -411,7 +415,14 @@ function openProfile(){$('profilePanel').classList.remove('hidden');renderProfil
 
 // Global admin UI. Server validates the key and operates on every room in its room registry.
 function openAdmin(){$('adminPanel').classList.remove('hidden');}
-function renderAdminRooms(list,total){$('adminRoomCount').textContent=`${list.length} rooms · ${total} players`;$('adminRoomsList').innerHTML=list.length?list.map(r=>`<div class="admin-room"><b>${r.code}</b> · ${r.phase} · ${r.mode} · ${r.map}<br><span class="muted">${r.players} players</span><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:7px">${(r.users||[]).map(u=>`<button class="tiny danger" data-kick-code="${r.code}" data-kick-id="${u.id}">KICK ${escapeHTML(u.name)}</button>`).join('')}</div></div>`).join(''):'<div class="muted" style="font-size:12px">No live rooms.</div>';$('adminRoomsList').querySelectorAll('[data-kick-id]').forEach(b=>b.onclick=()=>adminAction('kick',{code:b.dataset.kickCode,playerId:b.dataset.kickId}));}
+function renderAdminRooms(list,total){
+  $('adminRoomCount').textContent=list.length+' rooms · '+total+' players';
+  $('adminRoomsList').innerHTML=list.length?list.map(r=>'<div class="admin-room"><b>'+r.code+'</b> · '+r.phase+' · '+r.mode+' · '+r.map+'<br><span class="muted">'+r.players+' players</span><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:7px">'+(r.users||[]).map(u=>'<button class="tiny danger" data-kick-code="'+r.code+'" data-kick-id="'+u.id+'">KICK '+escapeHTML(u.name)+'</button>').join('')+'</div></div>').join(''):'<div class="muted" style="font-size:12px">No live rooms.</div>';
+  $('adminRoomsList').querySelectorAll('[data-kick-id]').forEach(b=>b.onclick=()=>adminAction('kick',{code:b.dataset.kickCode,playerId:b.dataset.kickId}));
+  const users=list.flatMap(r=>(r.users||[]).map(u=>({code:r.code,id:u.id,name:u.name})));
+  const options='<option value="">Select a player…</option>'+users.map(u=>'<option value="'+u.code+'|'+u.id+'">'+escapeHTML(u.name)+' · '+u.code+'</option>').join('');
+  $('grantPlayer').innerHTML=options;$('grantCosmeticPlayer').innerHTML=options;
+}
 function adminAction(action,data={}){send('adminAction',{action,...data});}
 
 // Three.js world and avatars.
@@ -868,7 +879,19 @@ $('profileBtn').onclick=openProfile;$('boardProfileBtn').onclick=openProfile;$('
 $('adminOpen').onclick=openAdmin;$('boardAdminBtn').onclick=openAdmin;$('hudAdminBtn').onclick=openAdmin;
 $('pauseAll').onclick=()=>adminAction('pauseAll');$('resumeAll').onclick=()=>adminAction('resumeAll');
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).classList.add('hidden'));
-$('adminLoginBtn').onclick=()=>send('adminLogin',{key:$('adminKey').value});$('refreshRooms').onclick=()=>send('adminRefresh');
+$('adminLoginBtn').onclick=()=>send('adminLogin',{key:$('adminKey').value});
+$('adminConfirmBtn').onclick=()=>send('adminConfirm',{confirmKey:$('adminConfirmKey').value});
+$('refreshRooms').onclick=()=>send('adminRefresh');
+$('grantCurrencyBtn').onclick=()=>{
+  const parts=$('grantPlayer').value.split('|');
+  if(parts.length!==2)return toast('Select a player first.');
+  adminAction('grantCurrency',{code:parts[0],playerId:parts[1],currency:$('grantCurrency').value,amount:Number($('grantAmount').value)});
+};
+$('grantCosmeticBtn').onclick=()=>{
+  const parts=$('grantCosmeticPlayer').value.split('|');
+  if(parts.length!==2)return toast('Select a player first.');
+  adminAction('grantCosmetic',{code:parts[0],playerId:parts[1],cosmetic:$('grantCosmetic').value});
+};
 $('sendAnnouncement').onclick=()=>{adminAction('announce',{message:$('announcement').value});$('announcement').value='';};$('endAll').onclick=()=>{if(confirm('End every active match?'))adminAction('endAll');};$('resetAll').onclick=()=>{if(confirm('Return every room to its lobby?'))adminAction('resetAll');};$('closeAll').onclick=()=>{if(confirm('Close every live room? This disconnects everyone.'))adminAction('closeAll');};
 $('globalMap').innerHTML=MAPS.map(m=>`<option value="${m.name}">${m.label}</option>`).join('');$('setGlobalMap').onclick=()=>adminAction('setAllMap',{map:$('globalMap').value});$('globalMode').innerHTML=MODES.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');$('setGlobalMode').onclick=()=>adminAction('setAllMode',{mode:$('globalMode').value});
 async function enterVR(){
