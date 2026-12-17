@@ -212,7 +212,9 @@ function makePlayerAvatar(){
 }
 function makeMonsterAvatar(index=0){const n=Math.max(0,Math.min(19,index));return makeLeglessCharacter(MONSTERS[n][4],n)}
 function createAvatarFor(p){
- return p?.role==='monster'?makeMonsterAvatar(p.selectedMonster||0):makePlayerAvatar();
+ const avatar=p?.role==='monster'?makeMonsterAvatar(p.selectedMonster||0):makePlayerAvatar();
+ avatar.userData.role=p?.role||'player';
+ return avatar;
 }
 const looseParts=[];
 function detachAvatarPart(g,name){
