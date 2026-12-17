@@ -1,28 +1,36 @@
 # LUCID: PRIMAL
 
-A new game alongside (not replacing) LUCID: THE HOLLOW.
+A separate VR-first game branch alongside **LUCID: THE HOLLOW**. The original game is not replaced.
 
-## Carry-over from LUCID
-- Lucid Coins, Hollow Coins, Lucid Diamonds (kept as three distinct balances)
-- Room codes and up to 12 players per room
-- Lobby voting board for mode and map
-- XP, levels, quests, mining, and monster unlock progression
-- Global-admin architecture planned for the authoritative multiplayer service
+## Current prototype milestone
 
-## New game direction
-- WebXR / Three.js baboon game with Gorilla-style hand-driven locomotion
-- 5 maps: Overgrown Jungle, Crystal Caverns, The Facility, Frostbite Ridge, Abandoned Park
-- Modes: Be the Monster (Hide & Seek, Hunt, Bounty, Lights Out), Sandbox, Fight (UFC / WWE), Cave
-- 20 unique monsters; Ling Ling is the starter; unlock one every 10 levels
-- Monster selection and abilities are available ONLY in Sandbox and Be the Monster
-- Normal baboon avatar in Fight and Cave
+- **VR-only gameplay:** immersive WebXR session required; desktop is a launcher/diagnostics page, not a playable mode.
+- Meta Quest Browser target: Quest 2, Quest 3 and Quest 3S (requires HTTPS for deployed WebXR).
+- Three.js test arena with ground, walls, climbable platforms, trees and a baboon avatar.
+- Controller-driven hand contact locomotion, floor-push jump, gravity and movement bounds intended to prevent runaway/floating movement.
+- In-world voting board operated by pointing a Quest controller and pressing its trigger.
+- Multiplayer room create/join codes, 12-player cap, live player positions and mode/map votes.
+- Server-side movement update throttling and position bounds.
 
-## Currencies
-- **Lucid Coins**: general rewards and standard cosmetics
-- **Hollow Coins**: mining proceeds and equipment
-- **Lucid Diamonds**: rare rewards and premium unlocks
+## Planned game content
+
+- 5 maps: Overgrown Jungle, Crystal Caverns, The Facility, Frostbite Ridge, Abandoned Park.
+- Modes: Be the Monster (Hide & Seek, Hunt, Bounty, Lights Out), Sandbox, Fight (UFC / WWE), Cave.
+- 20 unique monsters; Ling Ling is the starter; unlock one every 10 levels.
+- Monster selection and abilities ONLY in Sandbox and Be the Monster.
+- Normal baboon avatar in Fight and Cave.
+- Quests, mining, XP, progression and durable account/profile saves.
+
+## LUCID currencies
+
+- **Lucid Coins**
+- **Hollow Coins**
+- **Lucid Diamonds**
+
+The current client initializes demo balances locally. This is not yet a secure account migration or a persistent economy. Do not treat these balances as production data.
 
 ## Run locally
+
 Requires Node.js 20+.
 
 ```bash
@@ -31,7 +39,12 @@ npm install
 npm start
 ```
 
-Open http://localhost:8080. The current commit is an early multiplayer/lobby foundation, not a finished game. WebXR locomotion, full maps, combat, mining content, persistence, and automated tests are still development milestones.
+Open the launcher in a modern browser. To actually play, use Meta Quest Browser on a Quest headset and serve the site over HTTPS. Localhost/desktop preview is not a substitute for headset testing.
 
-## Deployment notes
-Deploy this folder as the Railway service root directory. For durable profiles and cross-instance rooms, add Railway PostgreSQL and Redis before public launch. The current prototype room state is in memory and resets when the process restarts.
+## Known prototype limitations
+
+This is **not a finished or bug-free game**. The current build is a VR movement/room/voting foundation, not the complete requested game. The five named maps are not yet fully built environments; the monster roster and abilities, combat, cave mining, quests, cosmetics, secure persistent profiles, admin tools, anti-cheat, and production moderation are not implemented yet. Hand collision and locomotion need real Quest playtesting and tuning across headset/controller versions. The current room service is in-memory and resets on restart.
+
+## Railway deployment
+
+Set the Railway service root directory to `/lucid-primal`, then install and start with the commands above. Use HTTPS for WebXR. Before public launch, add durable storage (PostgreSQL) and a proper shared room/pub-sub layer if scaling to multiple server instances. Never expose an admin secret in browser code.
