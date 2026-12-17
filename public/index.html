@@ -50,6 +50,22 @@ button{font-weight:700}button:focus-visible,input:focus-visible{outline:2px soli
 @media(max-width:850px){.maps{grid-template-columns:repeat(3,minmax(0,1fr))}.map-card{height:106px;min-height:106px}}
 @media(max-width:560px){.maps{grid-template-columns:repeat(2,minmax(0,1fr))}.map-card{height:100px;min-height:100px}.landing-card:after{display:none}.category{min-height:72px}}
 
+
+/* Solo Mines expedition interface. */
+#categoryChoices{grid-template-columns:repeat(4,minmax(0,1fr))}
+#mineHud{position:absolute;right:14px;bottom:14px;width:min(330px,calc(100vw - 28px));padding:14px;border:1px solid rgba(182,255,98,.24);border-radius:18px;background:linear-gradient(145deg,rgba(13,17,22,.96),rgba(7,9,14,.94));box-shadow:0 18px 65px #000b;backdrop-filter:blur(16px);pointer-events:auto;z-index:5}
+.mine-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.mine-head strong{font-size:17px;font-weight:950;letter-spacing:.08em}
+.mine-kicker{font-size:8px;letter-spacing:.2em;color:var(--acid);font-weight:900}.mine-coins{font-size:19px;color:#ffd56f;font-weight:950}
+.mine-stats{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:10px;color:var(--muted);letter-spacing:.08em}.mine-stats b{color:#fff;margin-left:4px}
+.mine-tools{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:9px 0}.mine-buy{min-width:0;text-align:left;background:linear-gradient(145deg,#262a39,#151722);border-radius:12px;padding:10px;font-size:10px;font-weight:900;line-height:1.45}
+.mine-buy b{display:block;color:#ffdb82;font-size:11px}.mine-buy small{display:block;color:var(--muted);font-size:9px;font-weight:600}.mine-buy:disabled{opacity:.48}
+.mine-inventory-title{font-size:9px;font-weight:900;letter-spacing:.16em;color:var(--muted);margin:8px 0 6px}.mine-inventory{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.mine-ore{padding:6px 7px;background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:8px;display:flex;justify-content:space-between;gap:4px;font-size:9px}.mine-ore b{color:#fff}.mine-ore span{color:var(--muted)}
+.mine-value-note{font-size:9px;color:#d6b3ff;margin:7px 0}.mine-sell,.mine-action{width:100%;margin-top:6px;font-size:10px;font-weight:950;letter-spacing:.06em}
+.mine-sell{background:linear-gradient(90deg,#d4a84e,#ffdb82);border-color:#ffdb82;color:#18120a}.mine-action{background:#242738}.mine-hint{font-size:9px;color:var(--muted);line-height:1.35;margin-top:7px}
+@media(max-width:850px){#categoryChoices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#mineHud{right:7px;bottom:7px;width:min(310px,calc(100vw - 14px));padding:10px}.mine-inventory{gap:4px}.mine-ore{font-size:8px;padding:5px}}
+
 </style>
 </head>
 <body>
@@ -100,6 +116,21 @@ button{font-weight:700}button:focus-visible,input:focus-visible{outline:2px soli
   <div id="topActions" class="hidden"><button id="vrButton">ENTER VR</button><button id="openBoardBtn">VOTING BOARD</button><button id="hudProfileBtn">PROFILE</button><button id="hudAdminBtn">ADMIN</button></div>
   <div id="help" class="hidden">Desktop: WASD · Mouse drag · Space jump  |  VR: swing arms + push off surfaces · Right stick turn  |  E interact · F attack</div>
   <div id="toast"></div>
+  <section id="mineHud" class="hidden">
+    <div class="mine-head"><div><div class="mine-kicker">THE HOLLOW · EXPEDITION</div><strong>MINING KIT</strong></div><div class="mine-coins">◈ <span id="mineCoins">250</span></div></div>
+    <div class="mine-stats"><span>HEALTH <b id="mineHealth">100</b></span><span>TOOL <b id="mineTool">NONE</b></span></div>
+    <div class="mine-tools">
+      <button id="buyStonePick" class="mine-buy">STONE PICKAXE <b>150 ◈</b><small>Stone · Ruby · Gold</small></button>
+      <button id="buyDiamondPick" class="mine-buy">DIAMOND PICKAXE <b>1,200 ◈</b><small>All six ore types</small></button>
+    </div>
+    <div class="mine-inventory-title">BACKPACK · ORE VALUE</div>
+    <div id="mineInventory" class="mine-inventory"></div>
+    <div class="mine-value-note">PURPLEGOLD is the rarest and most valuable ore.</div>
+    <button id="sellMineOres" class="mine-sell">SELL ALL AT THE CRUSHER</button>
+    <button id="mineNearestOre" class="mine-action">MINE NEAREST ORE · E / TRIGGER</button>
+    <div id="mineHint" class="mine-hint">Shop and crusher are at the cave entrance.</div>
+  </section>
+
 
   <section id="profilePanel" class="hidden"><div class="panel modal"><div class="modal-head"><div><div class="eyebrow">YOUR NIGHTMARE FILE</div><div class="modal-title">Progress & monster collection</div></div><button class="tiny ghost" data-close="profilePanel">CLOSE</button></div><div class="progress-num">LEVEL <span id="profileLevel">1</span></div><div class="progress-track"><div id="profileXpFill" class="progress-fill"></div></div><div id="profileXpText" class="muted" style="font-size:11px"></div><div class="section-title">Daily quests</div><div id="questList"></div><div class="section-title">Monster collection · one unlock every 10 levels</div><div id="monsterList" class="monster-grid"></div><div class="board-note">Your XP, quests, ores and selected monster are saved on this device. Monster unlocks are at levels 10, 20, 30 … 100.</div></div></section>
 
@@ -118,6 +149,7 @@ const MODES = [
   {id:'bounty',name:'Bounty',group:'monster',desc:'Protect the marked target.'},
   {id:'lights_out',name:'Lights Out',group:'monster',desc:'Hide in darkness. One player has a gun.'},
   {id:'sandbox',name:'Sandbox',group:'sandbox',desc:'Explore, mine crystals and complete quests.'},
+  {id:'solo_mines',name:'Solo Mines',group:'mines',desc:'Explore a 400 × 500 cave, mine six ores and survive two monsters.'},
   {id:'ufc',name:'UFC',group:'fight',desc:'Fast, competitive one-on-one style fighting.'},
   {id:'wwe',name:'WWE',group:'fight',desc:'Big hits, grapples and finishers.'}
 ];
@@ -149,8 +181,8 @@ const MINE_POSITIONS = [
   {id:0,x:-22,z:-16},{id:1,x:18,z:-20},{id:2,x:-5,z:24},{id:3,x:27,z:13},
   {id:4,x:-31,z:12},{id:5,x:7,z:-35},{id:6,x:-12,z:3},{id:7,x:34,z:-4}
 ];
-const CATEGORY = {hide_seek:'monster',hunt:'monster',bounty:'monster',lights_out:'monster',sandbox:'sandbox',ufc:'fight',wwe:'fight'};
-const CATEGORY_LABEL = {monster:'Be the Monster',sandbox:'Sandbox',fight:'WWE / Fight'};
+const CATEGORY = {hide_seek:'monster',hunt:'monster',bounty:'monster',lights_out:'monster',sandbox:'sandbox',solo_mines:'mines',ufc:'fight',wwe:'fight'};
+const CATEGORY_LABEL = {monster:'Be the Monster',sandbox:'Sandbox',mines:'Solo Mines',fight:'WWE / Fight'};
 
 // Local progression: XP is persistent on this device.
 const todayKey = new Date().toISOString().slice(0,10);
@@ -160,6 +192,30 @@ try { profile = {...freshProfile(), ...JSON.parse(localStorage.getItem('lucid_pr
 if(profile.questDay !== todayKey){profile.questDay=todayKey;profile.quests={rounds:0,mines:0,categories:[]};profile.claimed={rounds:false,mines:false,categories:false};}
 function levelData(total=profile.totalXP){let level=1,remaining=Math.max(0,total);while(level<1000){const need=100+(level-1)*25;if(remaining<need)return {level,into:remaining,need};remaining-=need;level++;}return {level,into:0,need:100};}
 function saveProfile(){localStorage.setItem('lucid_profile',JSON.stringify(profile));renderProfileBits();}
+const ORE_INFO = [
+  {id:'stone',name:'Stone',value:8,color:'#a7adb7'},
+  {id:'emerald',name:'Emerald',value:45,color:'#50d69a'},
+  {id:'ruby',name:'Ruby',value:85,color:'#ff5f75'},
+  {id:'gold',name:'Gold',value:110,color:'#f3c45d'},
+  {id:'obsidian',name:'Obsidian',value:220,color:'#8b83a6'},
+  {id:'purplegold',name:'Purplegold',value:1500,color:'#d58bff'}
+];
+function freshMiningProfile(){return {coins:250,activePickaxe:'none',owned:{stone:false,diamond:false},inventory:{stone:0,emerald:0,ruby:0,gold:0,obsidian:0,purplegold:0}}}
+let miningProfile;
+try { miningProfile={...freshMiningProfile(),...JSON.parse(localStorage.getItem('lucid_mining')||'{}')}; miningProfile.owned={...freshMiningProfile().owned,...(miningProfile.owned||{})}; miningProfile.inventory={...freshMiningProfile().inventory,...(miningProfile.inventory||{})}; } catch { miningProfile=freshMiningProfile(); }
+function saveMiningProfile(){localStorage.setItem('lucid_mining',JSON.stringify(miningProfile));renderMiningUI();}
+function acceptMiningProfile(value){if(value&&typeof value==='object'){miningProfile={...freshMiningProfile(),...value,owned:{...freshMiningProfile().owned,...(value.owned||{})},inventory:{...freshMiningProfile().inventory,...(value.inventory||{})}};saveMiningProfile();}}
+function renderMiningUI(){
+  if(!$('mineCoins'))return;
+  $('mineCoins').textContent=(miningProfile.coins||0).toLocaleString('en-US');
+  $('mineTool').textContent=(miningProfile.activePickaxe||'none').toUpperCase();
+  $('mineInventory').innerHTML=ORE_INFO.map(o=>'<div class="mine-ore"><span style="color:'+o.color+'">'+o.name+' · '+o.value+'</span><b>'+((miningProfile.inventory||{})[o.id]||0)+'</b></div>').join('');
+  $('buyStonePick').disabled=!!miningProfile.owned.stone;
+  $('buyStonePick').innerHTML=miningProfile.owned.stone?'STONE PICKAXE <b>OWNED</b><small>Click to equip</small>':'STONE PICKAXE <b>150 ◈</b><small>Stone · Ruby · Gold</small>';
+  $('buyDiamondPick').disabled=!!miningProfile.owned.diamond;
+  $('buyDiamondPick').innerHTML=miningProfile.owned.diamond?'DIAMOND PICKAXE <b>OWNED</b><small>Click to equip</small>':'DIAMOND PICKAXE <b>1,200 ◈</b><small>All six ore types</small>';
+}
+function setMiningHealth(value){if($('mineHealth'))$('mineHealth').textContent=Math.max(0,Math.floor(value));}
 function awardXP(amount,reason=''){const before=levelData().level;profile.totalXP+=amount;const after=levelData().level;saveProfile();if(after>before){for(let lvl=before+1;lvl<=after;lvl++)if(lvl%10===0)toast(`LEVEL ${lvl}! Unlocked ${MONSTERS[lvl/10-1].name}.`);else toast(`Level up! You reached level ${lvl}.`);}else if(reason)toast(`${reason} · +${amount} XP`);}
 function updateQuest(key,amount=1){profile.quests[key]=(profile.quests[key]||0)+amount;const goals={rounds:1,mines:3,categories:2},rewards={rounds:60,mines:60,categories:80};if(!profile.claimed[key]&&profile.quests[key]>=goals[key]){profile.claimed[key]=true;awardXP(rewards[key],`Quest complete: ${key==='rounds'?'Play a round':key==='mines'?'Mine 3 crystals':'Try 2 categories'}`);}saveProfile();}
 function updateCategoryQuest(mode){const c=CATEGORY[mode];if(c&&!profile.quests.categories.includes(c)){profile.quests.categories.push(c);if(!profile.claimed.categories&&profile.quests.categories.length>=2){profile.claimed.categories=true;awardXP(80,'Quest complete: Try 2 game categories');}saveProfile();}}
@@ -181,27 +237,29 @@ function send(type,data={}){if(socket&&socket.readyState===WebSocket.OPEN)socket
 function handleMessage(m){
   switch(m.type){
     case 'roomJoined':
-      myId=m.playerId;isHost=!!m.isHost;roomCode=m.room.code;room=m.room;selectedVoteMode=(room.players.find(p=>p.id===myId)?.vote?.mode)||'hide_seek';selectedVoteMap=(room.players.find(p=>p.id===myId)?.vote?.map)||'Overgrown';
+      myId=m.playerId;isHost=!!m.isHost;roomCode=m.room.code;room=m.room;const mineMe=room.players.find(p=>p.id===myId);if(mineMe?.mining)acceptMiningProfile(mineMe.mining);selectedVoteMode=(room.players.find(p=>p.id===myId)?.vote?.mode)||'hide_seek';selectedVoteMap=(room.players.find(p=>p.id===myId)?.vote?.map)||'Overgrown';
       $('landing').classList.add('hidden');$('board').classList.remove('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');$('help').classList.remove('hidden');
       $('boardCode').textContent=roomCode;buildWorld(room.map);syncRoom(room);renderVotingBoard();toast(`Room ${roomCode} created. Send the code to your friends.`);break;
     case 'roomState':
       room=m.room;syncRoom(room);applyRoomLighting();if(room.phase==='lobby'&&!inGame){showBoard();}break;
-    case 'playerPositions': if(room){room.timer=m.timer||0;room.dark=!!m.dark;room.paused=!!m.paused;}applyRoomLighting();if(m.paused!==undefined)freezeControls=!!m.paused||isEliminated;syncRemotePlayers(m.players||[]);if(inGame)$('hudTimer').textContent=room?.timer?`${room.timer}s`:currentMode==='sandbox'?'FREE ROAM':'LIVE';break;
+    case 'playerPositions': if(room){room.timer=m.timer||0;room.dark=!!m.dark;room.paused=!!m.paused;}applyRoomLighting();if(m.paused!==undefined)freezeControls=!!m.paused||isEliminated;syncRemotePlayers(m.players||[]);syncCaveMonsters(m.worldMonsters||[]);if(inGame)$('hudTimer').textContent=room?.timer?`${room.timer}s`:currentMode==='sandbox'?'FREE ROAM':'LIVE';break;
     case 'roundStarted':
-      currentMode=m.mode;currentMap=m.map;myRole=m.role;ammo=m.ammo||0;bountyTargetName=m.bountyTargetName||'';hideUntil=m.hideUntil||0;if(room)room.dark=!!m.dark;inGame=true;freezeControls=false;isEliminated=false;roundRewarded=false;player.x=m.x||0;player.z=m.z||0;player.y=0;player.vx=0;player.vy=0;player.vz=0;yaw=0;player.yaw=0;resetHandTracking();buildWorld(currentMap);setLocalAvatar();
+      currentMode=m.mode;currentMap=m.map;myRole=m.role;ammo=m.ammo||0;if(m.mining)acceptMiningProfile(m.mining);mineData=Array.isArray(m.mineNodes)?m.mineNodes.map(n=>({...n})):[];caveMonsterStates=m.worldMonsters||[];setMiningHealth(m.health||100);bountyTargetName=m.bountyTargetName||'';hideUntil=m.hideUntil||0;if(room)room.dark=!!m.dark;inGame=true;freezeControls=false;isEliminated=false;roundRewarded=false;player.x=m.x||0;player.z=m.z||0;player.y=0;player.vx=0;player.vy=0;player.vz=0;yaw=0;player.yaw=0;resetHandTracking();buildWorld(currentMap);setLocalAvatar();syncCaveMonsters(caveMonsterStates);$('mineHud').classList.toggle('hidden',currentMode!=='solo_mines');renderMiningUI();
       $('board').classList.add('hidden');$('resultPanel').classList.add('hidden');$('hud').classList.remove('hidden');$('topActions').classList.remove('hidden');$('help').classList.remove('hidden');
       awardXP(10,'Match started');updateCategoryQuest(currentMode);setObjective();toast(`Match started: ${modeName(currentMode)} on ${mapLabel(currentMap)}.`);break;
-    case 'returnedToLobby': if(currentMode==='sandbox'&&!roundRewarded){roundRewarded=true;awardXP(45,'Sandbox session completed');updateQuest('rounds');}inGame=false;freezeControls=false;isEliminated=false;myRole='survivor';bountyTargetName='';applyRoomLighting(true);showBoard();toast('Back at the voting board.');break;
+    case 'returnedToLobby': if(['sandbox','solo_mines'].includes(currentMode)&&!roundRewarded){roundRewarded=true;awardXP(45,'Sandbox session completed');updateQuest('rounds');}inGame=false;freezeControls=false;isEliminated=false;myRole='survivor';bountyTargetName='';$('mineHud').classList.add('hidden');applyRoomLighting(true);showBoard();toast('Back at the voting board.');break;
     case 'roundEnded':
       inGame=false;freezeControls=true;applyRoomLighting(true);if(!roundRewarded){roundRewarded=true;awardXP(45,'Round completed');updateQuest('rounds');if(m.winner==='survivors'&&myRole!=='monster'||m.winner===myId)awardXP(20,'Victory bonus');}
-      $('resultTitle').textContent=m.winner==='monster'?'THE MONSTER WINS':m.winner==='survivors'?'SURVIVORS WIN':'ROUND COMPLETE';$('resultText').textContent=m.message||'The round has ended.';$('resultPanel').classList.remove('hidden');$('objective').classList.add('hidden');setObjective();break;
+      $('resultTitle').textContent=m.winner==='monster'?'THE MONSTER WINS':m.winner==='monsters'?'THE CAVE WINS':m.winner==='survivors'?'SURVIVORS WIN':'ROUND COMPLETE';$('resultText').textContent=m.message||'The round has ended.';$('resultPanel').classList.remove('hidden');$('objective').classList.add('hidden');setObjective();break;
     case 'playerEliminated':
       if(m.playerId===myId){isEliminated=true;freezeControls=true;toast('You were eliminated. Watch the rest of the round.');}
       else toast(`${m.name} was eliminated.`);break;
     case 'lightsChanged': toast(m.message);if(room)room.dark=!!m.dark;applyRoomLighting(true);setObjective();break;
     case 'roomPaused': freezeControls=!!m.paused||isEliminated;toast(m.message);break;
     case 'mineResult':
-      if(m.ok){profile.ores+=1;localOres=profile.ores;awardXP(m.xp||12,m.message);updateQuest('mines');}else toast(m.message||'Could not mine that crystal.');break;
+      if(m.ok){if(m.mining)acceptMiningProfile(m.mining);else if(m.ore){miningProfile.inventory[m.ore]=(miningProfile.inventory[m.ore]||0)+1;saveMiningProfile();}profile.ores+=1;localOres=profile.ores;awardXP(m.xp||12,m.message);updateQuest('mines');}else toast(m.message||'Could not mine that deposit.');break;
+    case 'miningUpdate': case 'sellResult': if(m.mining)acceptMiningProfile(m.mining);toast(m.message||'Mining kit updated.');break;
+    case 'playerDamaged': setMiningHealth(m.health);toast(m.message||'A cave monster hit you!');break;
     case 'mineChanged': if(mineMeshes.has(m.nodeId)){mineMeshes.get(m.nodeId).visible=false;}break;
     case 'attackResult': case 'shootResult': toast(m.message);break;
     case 'fightHit': if(m.targetId===myId)toast(`${m.attacker} hit you for ${m.damage}.`);else if(m.attacker===myName())toast(`${m.special?'FINISHER!':'Hit!'} ${m.damage} damage.`);break;
@@ -221,20 +279,21 @@ function handleMessage(m){
 }
 function myName(){return $('playerName').value.trim()||'Player';}
 function showLanding(){ $('landing').classList.remove('hidden');$('board').classList.add('hidden');$('hud').classList.add('hidden');$('topActions').classList.add('hidden');$('help').classList.add('hidden');$('resultPanel').classList.add('hidden');$('objective').classList.add('hidden'); }
-function createRoom(){if(!connected)return toast('Game server is offline.');send('createRoom',{name:myName(),level:levelData().level,monsterIndex:profile.selectedMonster});}
-function joinRoom(){if(!connected)return toast('Game server is offline.');const code=$('roomCode').value.trim().toUpperCase();if(code.length!==6)return toast('Enter the 6-character room code.');send('joinRoom',{name:myName(),level:levelData().level,monsterIndex:profile.selectedMonster,code});}
+function createRoom(){if(!connected)return toast('Game server is offline.');send('createRoom',{name:myName(),level:levelData().level,monsterIndex:profile.selectedMonster,mining:miningProfile});}
+function joinRoom(){if(!connected)return toast('Game server is offline.');const code=$('roomCode').value.trim().toUpperCase();if(code.length!==6)return toast('Enter the 6-character room code.');send('joinRoom',{name:myName(),level:levelData().level,monsterIndex:profile.selectedMonster,mining:miningProfile,code});}
 function modeName(id){return MODES.find(m=>m.id===id)?.name||id;}
 function mapLabel(name){return MAPS.find(m=>m.name===name)?.label||name;}
 function renderVotingBoard(){
-  const cats=[{id:'monster',title:'BE THE MONSTER',sub:'Hide, hunt or become the nightmare.',mode:'hide_seek'},{id:'sandbox',title:'SANDBOX',sub:'Explore, mine and level up.',mode:'sandbox'},{id:'fight',title:'WWE / FIGHT',sub:'UFC rules or WWE chaos.',mode:'ufc'}];
+  const cats=[{id:'monster',title:'BE THE MONSTER',sub:'Hide, hunt or become the nightmare.',mode:'hide_seek'},{id:'sandbox',title:'SANDBOX',sub:'Explore, mine and level up.',mode:'sandbox'},{id:'mines',title:'SOLO MINES',sub:'One player · 2 monsters · 6 ores.',mode:'solo_mines'},{id:'fight',title:'WWE / FIGHT',sub:'UFC rules or WWE chaos.',mode:'ufc'}];
   $('categoryChoices').innerHTML=cats.map(c=>`<button class="category ${CATEGORY[selectedVoteMode]===c.id?'selected':''}" data-cat="${c.id}"><strong>${c.title}</strong><small>${c.sub}</small></button>`).join('');
-  $('categoryChoices').querySelectorAll('[data-cat]').forEach(btn=>btn.addEventListener('click',()=>{const c=btn.dataset.cat;selectedVoteMode=c==='monster'?'hide_seek':c==='sandbox'?'sandbox':'ufc';renderVotingBoard();castVote();}));
+  $('categoryChoices').querySelectorAll('[data-cat]').forEach(btn=>btn.addEventListener('click',()=>{const c=btn.dataset.cat;selectedVoteMode=c==='monster'?'hide_seek':c==='sandbox'?'sandbox':c==='mines'?'solo_mines':'ufc';renderVotingBoard();castVote();}));
   const subs=MODES.filter(m=>CATEGORY[m.id]===CATEGORY[selectedVoteMode]);
   $('submodeChoices').innerHTML=subs.map(m=>`<button class="submode ${selectedVoteMode===m.id?'selected':''}" data-mode="${m.id}">${m.name}</button>`).join('');
   $('submodeChoices').querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{selectedVoteMode=btn.dataset.mode;renderVotingBoard();castVote();}));
   $('mapChoices').innerHTML=MAPS.map(m=>'<button class="map-card '+(selectedVoteMap===m.name?'selected':'')+'" style="--map-color:'+m.color+'" data-map="'+m.name+'" title="'+m.desc+'"><span class="map-kicker">'+m.biome+'</span><span class="map-title">'+m.label+'</span><small>'+m.desc+'</small></button>').join('');
   $('mapChoices').querySelectorAll('[data-map]').forEach(btn=>btn.addEventListener('click',()=>{selectedVoteMap=btn.dataset.map;renderVotingBoard();castVote();}));
-  $('boardCode').textContent=roomCode||'------';$('startBtn').classList.toggle('hidden',!isHost);$('startBtn').disabled=!isHost||!room||room.players.length<2;
+  $('mapChoices').classList.toggle('hidden',selectedVoteMode==='solo_mines');
+  $('boardCode').textContent=roomCode||'------';$('startBtn').classList.toggle('hidden',!isHost);const solo=selectedVoteMode==='solo_mines';$('startBtn').textContent=solo?'START EXPEDITION · SOLO':'START MATCH · HOST';$('startBtn').disabled=!isHost||!room||(solo?room.players.length!==1:room.players.length<2);
 }
 function castVote(){send('vote',{mode:selectedVoteMode,map:selectedVoteMap});}
 function syncRoom(r){if(!r)return;room=r;const priorMap=currentMap;currentMode=r.mode||currentMode;currentMap=r.map||currentMap;if(inGame&&priorMap!==currentMap)buildWorld(currentMap);$('boardCode').textContent=r.code||roomCode;renderVotingBoard();
@@ -242,7 +301,7 @@ function syncRoom(r){if(!r)return;room=r;const priorMap=currentMap;currentMode=r
   $('roster').innerHTML=r.players.map(p=>`<div class="person"><span class="person-name">${escapeHTML(p.name)} ${p.id===r.hostId?'<span class="host-tag">HOST</span>':''}</span><span>${p.ready?'<span class="ready-tag">READY</span>':`<span class="muted">LVL ${p.level}</span>`}</span></div>`).join('')||'<span class="muted">No players yet.</span>';
   const modeCounts={},mapCounts={};r.players.forEach(p=>{const v=p.vote||{};modeCounts[v.mode]=(modeCounts[v.mode]||0)+1;mapCounts[v.map]=(mapCounts[v.map]||0)+1;});
   $('voteTally').innerHTML=`<div class="side-head" style="margin:0 0 4px">Modes</div>${Object.entries(modeCounts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="vote-line"><span>${modeName(k)}</span><b>${v}</b></div>`).join('')}<div class="side-head" style="margin:9px 0 4px">Maps</div>${Object.entries(mapCounts).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`<div class="vote-line"><span>${mapLabel(k)}</span><b>${v}</b></div>`).join('')}`;
-  $('boardStatus').textContent=r.players.length<2?'Invite at least one friend. Matches need 2 real players — there are no bots.':isHost?'You are the host. Start the match when everyone has voted.':'Vote for your mode and map, then mark yourself ready. The host starts the match.';
+  $('boardStatus').textContent=selectedVoteMode==='solo_mines'?(r.players.length===1?'Solo expedition ready. Start it alone — two monsters live inside the cave.':'Solo Mines needs exactly one player in the room.'):r.players.length<2?'Invite at least one friend. Matches need 2 real players — there are no bots.':isHost?'You are the host. Start the match when everyone has voted.':'Vote for your mode and map, then mark yourself ready. The host starts the match.';
   syncRemotePlayers(r.players);if(r.phase==='playing'&&inGame){$('hudTimer').textContent=r.timer?`${r.timer}s`:'SANDBOX';$('hudMap').textContent=mapLabel(r.map);$('hudMode').textContent=modeName(r.mode);}
   renderProfileBits();
 }
@@ -270,12 +329,12 @@ const renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.xr.ena
 const scene=new T.Scene();scene.background=new T.Color(0x12131b);scene.fog=new T.Fog(0x12131b,35,115);
 const camera=new T.PerspectiveCamera(65,window.innerWidth/window.innerHeight,.1,220);camera.position.set(0,8,12);const xrRig=new T.Group();scene.add(xrRig);xrRig.add(camera);const xrControllers=[];const xrButtonEdges={left:false,right:false};const handPrevious=[new T.Vector3(),new T.Vector3()],handSeen=[false,false],handWorld=new T.Vector3();for(let i=0;i<2;i++){const c=renderer.xr.getControllerGrip(i);c.add(addMesh(c,new T.SphereGeometry(.07,10,8),mat(0xb6ff62,.5,0x557c28),0,0,0));xrRig.add(c);xrControllers.push(c);c.addEventListener('connected',()=>{handSeen[i]=false;});c.addEventListener('disconnected',()=>{handSeen[i]=false;});}
 const hemi=new T.HemisphereLight(0xb8c3e6,0x15121a,1.25);scene.add(hemi);const sun=new T.DirectionalLight(0xe4e1ff,1.1);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);let roomDarkApplied=null;
-let worldGroup=new T.Group();scene.add(worldGroup);let localAvatar=null;const remoteAvatars=new Map(),mineMeshes=new Map(),pushSurfaces=[];let mineData=MINE_POSITIONS.map(n=>({...n,mined:false}));
+let worldGroup=new T.Group();scene.add(worldGroup);let localAvatar=null;const remoteAvatars=new Map(),mineMeshes=new Map(),pushSurfaces=[];let mineData=MINE_POSITIONS.map(n=>({...n,mined:false})),caveMonsterStates=[],caveMonsterAvatars=new Map();
 const player={x:0,y:0,z:0,yaw:0,vx:0,vy:0,vz:0};const keys={};let dragging=false,lastPointer={x:0,y:0},yaw=0,jump=0,jumpV=0,attackCooldown=0,networkAccumulator=0,uiAccumulator=0;
 function mat(color,roughness=.85,emissive=0){return new T.MeshStandardMaterial({color,roughness,emissive,emissiveIntensity:emissive?0.65:0});}
 function addMesh(group,geo,material,x,y,z,sx=1,sy=1,sz=1){const o=new T.Mesh(geo,material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;group.add(o);return o;}
 function seeded(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
-function clearWorld(){while(worldGroup.children.length){const c=worldGroup.children.pop();if(c.geometry)c.geometry.dispose();}mineMeshes.clear();pushSurfaces.length=0;}
+function clearWorld(){while(worldGroup.children.length){const c=worldGroup.children.pop();if(c.geometry)c.geometry.dispose();}mineMeshes.clear();pushSurfaces.length=0;caveMonsterAvatars.forEach(a=>scene.remove(a));caveMonsterAvatars.clear();}
 function addPushSurface(x,y,z,hx,hy,hz){pushSurfaces.push({x,y,z,hx,hy,hz});}
 function applyRoomLighting(force=false){
   const dark=!!(inGame&&currentMode==='lights_out'&&room&&room.dark);
@@ -287,8 +346,58 @@ function applyRoomLighting(force=false){
   if(dark){scene.background.setHex(0x020308);}
   else{const info=MAPS.find(m=>m.name===currentMap)||MAPS[0];scene.background.setHex(info.sky);}
 }
+function addMineSign(text,x,y,z,color='#d8f6c0'){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(5,8,12,.9)';ctx.fillRect(6,6,500,116);ctx.strokeStyle=color;ctx.lineWidth=6;ctx.strokeRect(8,8,496,112);
+  ctx.fillStyle=color;ctx.font='900 38px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,64);
+  const texture=new T.CanvasTexture(canvas),sprite=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+  sprite.position.set(x,y,z);sprite.scale.set(12,3,1);worldGroup.add(sprite);return sprite;
+}
+function buildMineWorld(){
+  scene.background.setHex(0x100f18);scene.fog.color.setHex(0x191724);scene.fog.near=30;scene.fog.far=190;hemi.intensity=.55;sun.intensity=.28;sun.color.setHex(0xaaa8d4);
+  const rock=mat(0x35323d,.98),darkRock=mat(0x211f2a,1),floorMat=mat(0x2a2932,1),edgeMat=mat(0x4a4654,.96);
+  const crystalGlow=mat(0x9477ff,.2,0x4a2ca1),lampGlow=mat(0xffbf67,.25,0xff8a36);
+  const floorGeo=new T.PlaneGeometry(400,500,56,70),pos=floorGeo.attributes.position,rand=seeded(91234);
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getY(i);pos.setZ(i,Math.sin(x*.035)*.28+Math.cos(z*.045)*.24+(rand()-.5)*.11);}
+  floorGeo.computeVertexNormals();const floor=addMesh(worldGroup,floorGeo,floorMat,0,-.12,0);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
+  const block=(x,y,z,w,h,d,material=rock)=>addMesh(worldGroup,new T.BoxGeometry(w,h,d),material,x,y,z);
+  const dode=(x,y,z,sx,sy,sz,material=rock)=>{const o=addMesh(worldGroup,new T.DodecahedronGeometry(1,0),material,x,y,z,sx,sy,sz);o.rotation.set((rand()-.5)*.3,rand()*Math.PI,(rand()-.5)*.3);return o;};
+  const stalactite=(x,z,h,wide,down=true)=>{const o=addMesh(worldGroup,new T.ConeGeometry(wide,h,6),edgeMat,x,down?17-h/2:h/2,z);if(down)o.rotation.z=Math.PI;return o;};
+  const lamp=(x,z)=>{block(x,6.8,z,.26,.45,.26,darkRock);const bulb=addMesh(worldGroup,new T.SphereGeometry(.35,8,6),lampGlow,x,6.5,z);bulb.castShadow=false;const ring=addMesh(worldGroup,new T.TorusGeometry(.48,.06,6,16),lampGlow,x,6.1,z);ring.rotation.x=Math.PI/2;};
+  block(0,18,0,410,3,510,darkRock);
+  block(-202,8,0,5,16,510,edgeMat);block(202,8,0,5,16,510,edgeMat);block(0,8,-252,410,16,5,edgeMat);block(0,8,252,410,16,5,edgeMat);
+  for(let z=-232;z<=224;z+=14){dode(-30,4,z,7,5,8,edgeMat);dode(30,4,z+5,7,5,8,rock);if(z%28===0){stalactite(-20,z,5+rand()*4,1.3);stalactite(17,z+7,4+rand()*4,1.1);lamp(-25,z);}}
+  for(let z=-220;z<=210;z+=42){for(const x of [-21,21]){block(x,5.3,z,2.1,10.6,2.3,darkRock);block(x*.5,12.7,z,21,1.5,2.5,edgeMat);}}
+  for(const branchZ of [-116,96]){
+    for(let x=-184;x<=184;x+=16){if(Math.abs(x)<34)continue;dode(x,4,branchZ-15,9,6,6,edgeMat);dode(x+4,4,branchZ+15,9,6,6,rock);if(x%32===0){stalactite(x,branchZ-4,5+rand()*3,1.2);lamp(x,branchZ);}}
+    for(const x of [-174,-132,-90,-48,48,90,132,174]){block(x,5.4,branchZ-14,2,10.8,2,darkRock);block(x,5.4,branchZ+14,2,10.8,2,darkRock);}
+  }
+  for(let i=0;i<34;i++){const x=(rand()-.5)*360,z=(rand()-.5)*440;if(Math.abs(x)<35||Math.abs(z+116)<23||Math.abs(z-96)<23)continue;dode(x,1.2+rand()*1.8,z,2+rand()*6,2+rand()*4,2+rand()*6,i%4===0?darkRock:rock);}
+  for(let i=0;i<28;i++){const x=(rand()-.5)*370,z=(rand()-.5)*455;if(Math.abs(x)<28)continue;stalactite(x,z,2.8+rand()*6,.55+rand()*.65,i%2===0);}
+  // Shop and crusher at the entrance.
+  block(-11,1.2,184,8,2.4,7,darkRock);block(-11,3.8,184,8,2.8,6,edgeMat);addMineSign('PICKAXE SHOP  ·  150 / 1,200',-11,7.4,184,'#b6ff62');
+  const pickaxe=(x,z,color)=>{const handle=addMesh(worldGroup,new T.CylinderGeometry(.11,.14,2.8,7),mat(0x80552f,.85),x,2.3,z);handle.rotation.z=-.42;const head=addMesh(worldGroup,new T.BoxGeometry(1.25,.25,.3),mat(color,.55),x+.42,3.35,z);head.rotation.z=-.08;};
+  pickaxe(-13,180,0x9ca5b0);pickaxe(-8,180,0x77d6e8);
+  block(-8,1.1,218,10,2.2,8,darkRock);block(-8,3.8,218,9,3.2,7,mat(0x3c4650,.7));block(-8,5.7,218,10,.5,8,edgeMat);
+  const mouth=addMesh(worldGroup,new T.TorusGeometry(2.2,.22,8,24),mat(0xffa43d,.25,0xff6a24),-8,3.2,214);mouth.rotation.x=Math.PI/2;
+  addMineSign('ORE CRUSHER  ·  SELL YOUR BAG',-8,8,218,'#ffcf70');
+  for(let i=0;i<5;i++){const roller=addMesh(worldGroup,new T.CylinderGeometry(.28,.28,7,8),mat(0x77818a,.5),-2.5+i*1.6,1.1,210);roller.rotation.z=Math.PI/2;}
+  for(const x of [-17,17]){block(x,5,168,1.2,10,1.2,edgeMat);const cap=addMesh(worldGroup,new T.SphereGeometry(.65,8,6),lampGlow,x,10,168);cap.castShadow=false;}
+  addMineSign('CAVE EXIT / SHOP',0,13,163,'#b6ff62');
+  const oreColors={stone:0x9ca4ad,emerald:0x36db98,ruby:0xff405d,gold:0xffc34d,obsidian:0x6a627f,purplegold:0xc56bff};
+  for(const n of mineData){
+    const group=new T.Group();group.position.set(n.x,0,n.z);worldGroup.add(group);
+    const color=oreColors[n.ore]||oreColors.stone,oreMat=mat(color,.28,color);
+    const base=addMesh(group,new T.DodecahedronGeometry(.8,0),mat(0x4a4650,.95),0,.8,0,1.3,.85,1.1);base.rotation.y=.4;
+    for(let i=0;i<(n.ore==='stone'?4:3);i++){const shard=addMesh(group,n.ore==='stone'?new T.DodecahedronGeometry(.32,0):new T.OctahedronGeometry(.38,0),oreMat,(i-1)*.43,1.25+(i%2)*.3,.05+(i%2)*.2,1,1.45,1);shard.rotation.set(.2*i,.5*i,.3*i);}
+    const circle=addMesh(group,new T.TorusGeometry(1.15,.055,6,18),oreMat,0,.1,0);circle.rotation.x=Math.PI/2;
+    group.userData.ore=n.ore;mineMeshes.set(n.id,group);group.visible=!n.mined;
+  }
+  for(let z=150;z>=-210;z-=48){const marker=addMesh(worldGroup,new T.OctahedronGeometry(.5,0),crystalGlow,(z%96===0?-14:14),4,z);marker.rotation.x=.4;marker.rotation.z=.2;}
+}
 function buildWorld(mapName){
   clearWorld();
+  if(mapName==='The Mines'){buildMineWorld();return;}
   const info=MAPS.find(m=>m.name===mapName)||MAPS[0];
   scene.background.setHex(info.sky);scene.fog.color.setHex(info.sky);scene.fog.near=24;scene.fog.far=118;
 
@@ -467,7 +576,14 @@ function animateMonkey(g,time){
   if(g.userData.body)g.userData.body.position.y=1.03+Math.sin(time*3+g.userData.animationPhase)*.025;
 }
 function makeLocalAvatar(){if(localAvatar)scene.remove(localAvatar);localAvatar=myRole==='monster'&&profile.selectedMonster>=0&&unlockedMonster(profile.selectedMonster)?makeMonster(profile.selectedMonster):myRole==='monster'?makeMonster(0):makeHuman(myName(),0);scene.add(localAvatar);}
-function setLocalAvatar(){makeLocalAvatar();}
+function setLocalAvatar(){
+  makeLocalAvatar();
+  if(currentMode==='solo_mines'&&localAvatar?.userData.armRight&&miningProfile.activePickaxe!=='none'){
+    const tool=new T.Group();const handle=addMesh(tool,new T.CylinderGeometry(.055,.075,.82,7),mat(0x82572f,.9),0,-.24,0);handle.rotation.z=-.45;
+    const head=addMesh(tool,new T.BoxGeometry(.52,.12,.16),mat(miningProfile.activePickaxe==='diamond'?0x7de2f1:0x9aa3ae,.35),.13,.14,0);
+    head.rotation.z=-.15;tool.position.set(0,-.92,.1);tool.rotation.z=-.25;localAvatar.userData.armRight.add(tool);localAvatar.userData.pickaxeModel=tool;
+  }
+}
 function attachGun(avatar){const g=new T.Group();const dark=mat(0x171922,.45),metal=mat(0x727989,.35);addMesh(g,new T.BoxGeometry(.12,.13,.48),dark,0,0,0);addMesh(g,new T.BoxGeometry(.08,.2,.1),dark,0,-.13,-.1);addMesh(g,new T.BoxGeometry(.05,.06,.36),metal,0,.055,-.02);g.position.set(.42,1.22,.05);g.rotation.x=-.1;avatar.add(g);avatar.userData.gunGroup=g;avatar.userData.hasGun=true;}
 function syncRemotePlayers(players){
   if(!players)return;const seen=new Set();
@@ -480,9 +596,26 @@ function syncRemotePlayers(players){
   for(const [id,a] of remoteAvatars){if(!seen.has(id)){scene.remove(a);remoteAvatars.delete(id);}}
   if(room&&room.mineNodes){for(const n of room.mineNodes){if(mineMeshes.has(n.id))mineMeshes.get(n.id).visible=currentMode==='sandbox'&&!n.mined;}}
 }
+function syncCaveMonsters(list){
+  if(currentMode!=='solo_mines')return;
+  const seen=new Set();
+  for(const m of list||[]){
+    if(!m.alive)continue;seen.add(m.id);
+    let avatar=caveMonsterAvatars.get(m.id);
+    if(!avatar){avatar=makeMonster(Number.isInteger(m.monsterIndex)?m.monsterIndex:0);avatar.scale.setScalar(1.16);avatar.userData.name=m.name||'CAVE MONSTER';caveMonsterAvatars.set(m.id,avatar);scene.add(avatar);}
+    avatar.position.set(m.x||0,m.y||0,m.z||0);avatar.rotation.y=m.yaw||0;animateMonkey(avatar,clock.elapsedTime);
+  }
+  for(const [id,avatar] of caveMonsterAvatars){if(!seen.has(id)){scene.remove(avatar);caveMonsterAvatars.delete(id);}}
+}
+function updateMineHint(){
+  if(currentMode!=='solo_mines')return;
+  const shop=Math.hypot(player.x+11,player.z-184),crusher=Math.hypot(player.x+8,player.z-218);
+  $('mineHint').textContent=shop<28?'Pickaxe Shop nearby · buy or equip your tool.':crusher<18?'Crusher nearby · sell everything in your backpack.':'Follow the glowing purple route markers. E / controller trigger mines an ore vein.';
+}
 function setObjective(){
   if(!inGame){$('objective').classList.add('hidden');return;}
   $('objective').classList.remove('hidden');let text='';
+  if(currentMode==='solo_mines')text='<b>SOLO MINES</b> · Mine ores with E / trigger. Purplegold is extremely rare. Watch your health — two monsters are inside.';
   if(currentMode==='sandbox')text='<b>SANDBOX</b> · Explore and mine glowing crystals with E. Complete quests to earn XP.';
   else if(currentMode==='ufc')text='<b>UFC</b> · Get close. F = punch · G = kick. Empty your opponent’s health.';
   else if(currentMode==='wwe')text='<b>WWE</b> · F = strike · G = grapple / finisher. Build pressure and finish the fight.';
@@ -504,7 +637,7 @@ window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','A
   if(e.code==='KeyG'&&(currentMode==='ufc'||currentMode==='wwe'))attack(currentMode==='ufc'?'kick':'finisher');
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
-function interact(){if(!inGame||freezeControls)return;if(currentMode!=='sandbox')return toast('Nothing to interact with here.');let best=null,dist=3.2;for(const n of mineData){if(n.mined)continue;const d=Math.hypot(n.x-player.x,n.z-player.z);if(d<dist){best=n;dist=d;}}if(!best)return toast('No crystal close enough. Find a glowing crystal.');send('mine',{nodeId:best.id});best.mined=true;if(mineMeshes.has(best.id))mineMeshes.get(best.id).visible=false;}
+function interact(){if(!inGame||freezeControls)return;if(!['sandbox','solo_mines'].includes(currentMode))return toast('Nothing to mine here.');let best=null,dist=currentMode==='solo_mines'?5.2:3.2;for(const n of mineData){if(n.mined)continue;const d=Math.hypot(n.x-player.x,n.z-player.z);if(d<dist){best=n;dist=d;}}if(!best)return toast(currentMode==='solo_mines'?'No ore vein close enough. Get beside a glowing deposit.':'No crystal close enough. Find a glowing crystal.');send('mine',{nodeId:best.id});}
 function attack(move){if(!inGame||freezeControls||attackCooldown>0)return;attackCooldown=.55;send('attack',{move});}
 function shoot(){if(!inGame||freezeControls)return;if(ammo<=0)return toast('Your gun is empty.');send('shoot');ammo=0;setObjective();}
 
@@ -518,7 +651,7 @@ function handleVRInput(){
     if(source.handedness==='right'&&Math.abs(ax)>.78){if(!xrTurnLocked){yaw-=Math.sign(ax)*Math.PI/6;xrTurnLocked=true;}}
     else if(source.handedness==='right'&&Math.abs(ax)<.35)xrTurnLocked=false;
     const pressed=!!gp.buttons?.[0]?.pressed,was=xrButtonEdges[source.handedness]||false;
-    if(pressed&&!was){if(currentMode==='sandbox')interact();else if(currentMode==='lights_out'&&myRole==='gunner')shoot();else if(currentMode==='ufc'||currentMode==='wwe')attack(currentMode==='ufc'?'punch':'strike');}
+    if(pressed&&!was){if(currentMode==='sandbox'||currentMode==='solo_mines')interact();else if(currentMode==='lights_out'&&myRole==='gunner')shoot();else if(currentMode==='ufc'||currentMode==='wwe')attack(currentMode==='ufc'?'punch':'strike');}
     xrButtonEdges[source.handedness]=pressed;
   }
 }
@@ -568,7 +701,7 @@ function updateGorillaMovement(dt){
     const drag=Math.pow(.985,dt*60);player.vx*=drag;player.vz*=drag;
   }
   if(player.y<0){player.y=0;if(player.vy<0)player.vy=0;player.vx*=.88;player.vz*=.88;}
-  player.x=Math.max(-48,Math.min(48,player.x));player.z=Math.max(-43,Math.min(43,player.z));
+  const bound=currentMode==='solo_mines'?196:48,depth=currentMode==='solo_mines'?246:43;player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));
 }
 function update(dt){
   if(!inGame||freezeControls)return;
@@ -581,16 +714,16 @@ function update(dt){
     const speed=keys.ShiftLeft||keys.ShiftRight?9.5:6.5;
     if(forward||side){const fwdX=-Math.sin(yaw),fwdZ=-Math.cos(yaw),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw);player.x+=(fwdX*forward+rightX*side)*speed*dt;player.z+=(fwdZ*forward+rightZ*side)*speed*dt;}
     if(keys.Space&&jump<=0){jumpV=5;jump=.45;}jump=Math.max(0,jump-dt);if(jump>0||jumpV>0){player.y+=jumpV*dt;jumpV-=15*dt;if(player.y<0){player.y=0;jumpV=0;}}
-    player.x=Math.max(-48,Math.min(48,player.x));player.z=Math.max(-43,Math.min(43,player.z));player.yaw=yaw;
+    const bound=currentMode==='solo_mines'?196:48,depth=currentMode==='solo_mines'?246:43;player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));player.yaw=yaw;
   }
   if(localAvatar){localAvatar.position.set(player.x,player.y,player.z);localAvatar.rotation.y=yaw;localAvatar.visible=!renderer.xr.isPresenting;}
   if(!renderer.xr.isPresenting){const camTarget=new T.Vector3(player.x-Math.sin(yaw)*8,player.y+4.4,player.z-Math.cos(yaw)*8);camera.position.lerp(camTarget,1-Math.pow(.001,dt));camera.lookAt(player.x,player.y+1.15,player.z);}
   attackCooldown=Math.max(0,attackCooldown-dt);
-  if(currentMode==='sandbox'){for(const [id,g] of mineMeshes){if(g.visible)g.rotation.y+=dt*.45;}}
+  if(['sandbox','solo_mines'].includes(currentMode)){for(const [id,g] of mineMeshes){if(g.visible)g.rotation.y+=dt*.45;}}
   networkAccumulator+=dt;if(networkAccumulator>.055){networkAccumulator=0;send('playerState',{x:player.x,y:player.y,z:player.z,yaw});}
   if(Date.now()-lastMinuteXP>60000){lastMinuteXP=Date.now();awardXP(5,'Exploration XP');}
 }
-function animate(){const dt=Math.min(clock.getDelta(),.05);update(dt);if(localAvatar)animateMonkey(localAvatar,clock.elapsedTime);remoteAvatars.forEach(a=>animateMonkey(a,clock.elapsedTime));uiAccumulator+=dt;if(uiAccumulator>.25){uiAccumulator=0;if(inGame&&room){$('hudTimer').textContent=room.timer?`${room.timer}s`:currentMode==='sandbox'?'FREE ROAM':'LIVE';$('hudMap').textContent=mapLabel(currentMap);$('hudMode').textContent=modeName(currentMode);$('hudRole').textContent=myRole==='monster'?'MONSTER':myRole==='gunner'?`GUNNER · ${ammo} BULLET`:myRole.toUpperCase();}}renderer.render(scene,camera);}
+function animate(){const dt=Math.min(clock.getDelta(),.05);update(dt);if(localAvatar)animateMonkey(localAvatar,clock.elapsedTime);remoteAvatars.forEach(a=>animateMonkey(a,clock.elapsedTime));uiAccumulator+=dt;if(uiAccumulator>.25){uiAccumulator=0;if(inGame&&room){$('hudTimer').textContent=room.timer?`${room.timer}s`:['sandbox','solo_mines'].includes(currentMode)?'FREE ROAM':'LIVE';$('hudMap').textContent=mapLabel(currentMap);$('hudMode').textContent=modeName(currentMode);updateMineHint();$('hudRole').textContent=myRole==='monster'?'MONSTER':myRole==='gunner'?`GUNNER · ${ammo} BULLET`:myRole.toUpperCase();}}renderer.render(scene,camera);}
 const clock=new T.Clock();buildWorld('Overgrown');renderer.setAnimationLoop(animate);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
@@ -624,9 +757,13 @@ async function enterVR(){
   $('vrButton').textContent='EXIT VR';
 }
 $('vrButton').onclick=async()=>{try{await enterVR();}catch(e){console.error(e);toast('Could not start VR. Check that the page is HTTPS and WebXR is supported.');}};
+$('buyStonePick').onclick=()=>send(miningProfile.owned.stone?'equipPickaxe':'buyPickaxe',{pickaxe:'stone'});
+$('buyDiamondPick').onclick=()=>send(miningProfile.owned.diamond?'equipPickaxe':'buyPickaxe',{pickaxe:'diamond'});
+$('sellMineOres').onclick=()=>send('sellOres');
+$('mineNearestOre').onclick=interact;
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2800);}
 $('playerName').value=localStorage.getItem('lucid_name')||'';$('playerName').addEventListener('change',()=>localStorage.setItem('lucid_name',$('playerName').value.trim()));
-renderProfileBits();connect();
+renderProfileBits();renderMiningUI();connect();
 // Register the PWA shell when hosted on HTTPS (required for normal PWA installation).
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('LUCID service worker:',err)));}
 // Meta's immersive WebXR PWA launch provides a user activation when the app icon is opened.
