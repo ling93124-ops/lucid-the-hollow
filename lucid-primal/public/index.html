@@ -132,19 +132,20 @@ function handPushAndPhysics(dt){
  if(!xrFrame||!session)return;
  let push=new THREE.Vector3(),leftFloor=false,rightFloor=false;
  hands.forEach((controller,i)=>{
-  const pos=controllerWorldPosition(controller),delta=pos.clone().sub(handLast[i]);
-  // Sphere-like contact test: only push from a surface when the hand is actually near it.
-  let touching=false;
+  const pos=controllerWorldPosition(controller);
+  const localPos=pos.clone().sub(rig.position);
+  const delta=localPos.clone().sub(handLast[i]);
+  // The floor is a real contact surface too; the hand must be close to it.
+  let touching=pos.y<.18;
   for(const collider of colliders){
    const box=new THREE.Box3().setFromObject(collider).expandByScalar(.14);
    if(box.containsPoint(pos)){touching=true;break}
   }
   if(touching){
-   // Move the entire tracked rig opposite the hand's real movement.
    push.addScaledVector(delta,-1);
    if(pos.y<.24&&delta.y<-.012){if(i===0)leftFloor=true;else rightFloor=true}
   }
-  handLast[i].copy(pos);
+  handLast[i].copy(localPos);
  });
  push.y=0; // Hand contact propels horizontally; vertical lift is reserved for an intentional two-hand floor push.
  rig.position.add(push);
