@@ -336,7 +336,7 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { res.writeHead(400); return res.end('Bad request'); }
-  const requested = pathname === '/' ? 'index.html' : pathname.replace(/^\\/+/, '');
+  const requested = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   const file = path.resolve(PUBLIC_DIR, requested);
   if (!file.startsWith(PUBLIC_DIR + path.sep) && file !== path.join(PUBLIC_DIR, 'index.html')) { res.writeHead(403); return res.end('Forbidden'); }
   let cached = staticFileCache.get(file);
@@ -345,7 +345,7 @@ const server = http.createServer((req, res) => {
     const headers = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300', 'ETag': entry.etag, 'Vary': 'Accept-Encoding' };
     if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, headers); return res.end(); }
     if (req.method === 'HEAD') { res.writeHead(200, { ...headers, 'Content-Length': entry.data.length }); return res.end(); }
-    const acceptsGzip = /\\bgzip\\b/.test(req.headers['accept-encoding'] || '');
+    const acceptsGzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     if (acceptsGzip && COMPRESSIBLE.test(headers['Content-Type'])) {
       res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip' });
       return zlib.gzip(entry.data, { level: zlib.constants.Z_BEST_SPEED }, (err, body) => { if (err) { if (!res.headersSent) res.writeHead(500); return res.end(); } res.end(body); });
