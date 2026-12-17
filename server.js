@@ -206,7 +206,7 @@ function startRound(room) {
     p.x = room.mode === 'solo_mines' ? 0 : safeNumber((Math.random() - 0.5) * 28, 0, -40, 40);
     p.y = 0;
     p.z = room.mode === 'solo_mines' ? 198 : safeNumber((Math.random() - 0.5) * 28, 0, -40, 40);
-    p.health = 100; p.alive = true; p.ready = false; p.ores = 0;
+    p.health = 100; p.alive = true; p.ready = false; p.ores = 0; p.adminZone = false; p.adminReturn = null;
     p.role = 'survivor'; p.ammo = 1; p.hits = 0;
   });
   room.mineNodes = mapMineNodes(room.mode); room.monsterId = null; room.bountyId = null;
