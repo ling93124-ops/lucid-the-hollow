@@ -184,6 +184,13 @@ wss.on("connection", ws => {
         victim.respawnAt = now + 5500;
       }
       broadcast(room, "room", { room: snapshot(room) });
+    } else if (msg.type === "reattach") {
+      const part = String(msg.part || "");
+      if (!BE_MONSTER_MODES.has(room.mode) || player.role !== "survivor" || !player.alive ||
+          !["head", "leftArm", "rightArm"].includes(part) || player.parts[part] !== false) return;
+      player.parts[part] = true;
+      player.health = Math.min(100, player.health + 8);
+      broadcast(room, "room", { room: snapshot(room) });
     } else if (msg.type === "profile") {
       // Prototype only: profiles remain client-local until a durable database is connected.
       player.profile = profileFor(msg.profile);
