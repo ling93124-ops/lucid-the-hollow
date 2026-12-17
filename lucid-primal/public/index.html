@@ -79,6 +79,15 @@ function makeArena(){
  // Visible, fixed ground markers help players judge their height.
  const ring=new THREE.Mesh(new THREE.RingGeometry(1.2,1.28,48),new THREE.MeshBasicMaterial({color:0xc8ff75,side:THREE.DoubleSide}));
  ring.rotation.x=-Math.PI/2;ring.position.y=.015;scene.add(ring);
+ createVotingTargets();
+}
+function createVotingTargets(){
+ const addTarget=(label,x,y,kind,value,w=1.05)=>{
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,.42),new THREE.MeshBasicMaterial({map:makeTextTexture([label],512,180),side:THREE.DoubleSide}));
+  mesh.position.set(x,y,-6.72);mesh.userData={kind,value};scene.add(mesh);boardTargets.push(mesh);
+ };
+ MODES.forEach((item,i)=>addTarget(item[0],-1.85+(i%4)*1.23,3.15-Math.floor(i/4)*.58,'mode',item[1],1.12));
+ MAPS.forEach((item,i)=>addTarget(item.replace('Overgrown ','').replace('Crystal ','').replace('Abandoned ',''),-1.9+i*.95,1.95,'map',item,.88));
 }
 function makeBaboon(color=0x9c6a48){
  const g=new THREE.Group();
@@ -127,6 +136,24 @@ function setupControllers(){
 function controllerWorldPosition(controller){
  const p=new THREE.Vector3();controller.getWorldPosition(p);return p;
 }
+function handleBoardInput(){
+ const session=renderer.xr.getSession();if(!session)return;
+ hands.forEach((controller,i)=>{
+  const source=session.inputSources[i],down=!!source?.gamepad?.buttons?.[0]?.pressed;
+  if(down&&!triggerWasDown[i]){
+   const origin=controller.getWorldPosition(new THREE.Vector3());
+   const direction=controller.getWorldDirection(new THREE.Vector3());
+   raycaster.set(origin,direction);raycaster.far=7;
+   const hit=raycaster.intersectObjects(boardTargets,false)[0]?.object;
+   if(hit){
+    if(hit.userData.kind==='mode')mode=hit.userData.value;
+    if(hit.userData.kind==='map')map=hit.userData.value;
+    send('vote',{mode,map});updateBoard();
+   }
+  }
+  triggerWasDown[i]=down;
+ });
+}
 function handPushAndPhysics(dt){
  const xrFrame=renderer.xr.getFrame();const session=renderer.xr.getSession();
  if(!xrFrame||!session)return;
@@ -169,7 +196,7 @@ function handPushAndPhysics(dt){
 function startRenderLoop(){
  renderer.setAnimationLoop((time,frame)=>{
   const dt=Math.min(clock.getDelta(),.035);
-  if(renderer.xr.isPresenting)handPushAndPhysics(dt);
+  if(renderer.xr.isPresenting){handleBoardInput();handPushAndPhysics(dt)}
   moveAccumulator+=dt;
   if(moveAccumulator>.08&&renderer.xr.isPresenting){
    moveAccumulator=0;const p=camera.getWorldPosition(new THREE.Vector3());send('move',{x:p.x,y:p.y,z:p.z});
