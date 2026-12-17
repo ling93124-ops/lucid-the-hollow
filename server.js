@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { EventEmitter } = require('events');
 const WebSocket = { OPEN: 1 };
 
@@ -327,19 +328,35 @@ function tickRoom(room, now) {
   }
 }
 
+// Cache static files in memory, use validators, and compress large HTML/JS/CSS responses.
+const staticFileCache = new Map();
+const MIME_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const COMPRESSIBLE = /^(text\/|application\/(javascript|json|manifest\+json))/;
 const server = http.createServer((req, res) => {
-  const pathname = decodeURIComponent(new URL(req.url, `http://${req.headers.host || 'localhost'}`).pathname);
-  const requested = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { res.writeHead(400); return res.end('Bad request'); }
+  const requested = pathname === '/' ? 'index.html' : pathname.replace(/^\\/+/, '');
   const file = path.resolve(PUBLIC_DIR, requested);
-  if (!file.startsWith(PUBLIC_DIR + path.sep) && file !== path.join(PUBLIC_DIR, 'index.html')) {
-    res.writeHead(403); return res.end('Forbidden');
-  }
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); return res.end('Not found'); }
+  if (!file.startsWith(PUBLIC_DIR + path.sep) && file !== path.join(PUBLIC_DIR, 'index.html')) { res.writeHead(403); return res.end('Forbidden'); }
+  let cached = staticFileCache.get(file);
+  const serve = (entry) => {
     const ext = path.extname(file).toLowerCase();
-    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png' };
-    res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-    res.end(data);
+    const headers = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300', 'ETag': entry.etag, 'Vary': 'Accept-Encoding' };
+    if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, headers); return res.end(); }
+    if (req.method === 'HEAD') { res.writeHead(200, { ...headers, 'Content-Length': entry.data.length }); return res.end(); }
+    const acceptsGzip = /\\bgzip\\b/.test(req.headers['accept-encoding'] || '');
+    if (acceptsGzip && COMPRESSIBLE.test(headers['Content-Type'])) {
+      res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip' });
+      return zlib.gzip(entry.data, { level: zlib.constants.Z_BEST_SPEED }, (err, body) => { if (err) { if (!res.headersSent) res.writeHead(500); return res.end(); } res.end(body); });
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': entry.data.length }); res.end(entry.data);
+  };
+  if (cached) return serve(cached);
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end('Not found'); }
+    const etag = '"' + crypto.createHash('sha1').update(data).digest('hex') + '"';
+    cached = { data, etag }; staticFileCache.set(file, cached); serve(cached);
   });
 });
 server.on('upgrade', (req, socket) => {
