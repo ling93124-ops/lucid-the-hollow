@@ -118,7 +118,7 @@ function createVotingTargets(){
  MODES.forEach((item,i)=>addTarget(item[0],-1.85+(i%4)*1.23,3.15-Math.floor(i/4)*.58,'mode',item[1],1.12));
  MAPS.forEach((item,i)=>addTarget(item.replace('Overgrown ','').replace('Crystal ','').replace('Abandoned ',''),-1.9+i*.95,1.95,'map',item,.88));
 }
-function makeBaboon(color=0x9c6a48){
+function makeLeglessCharacter(color=0x9c6a48){
  const g=new THREE.Group();
  const mat=new THREE.MeshStandardMaterial({color,roughness:.9});
  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.65,5,8),mat);body.position.y=.95;g.add(body);
@@ -136,8 +136,11 @@ function makeBaboon(color=0x9c6a48){
  }
  return g;
 }
+// Shared base for every player and monster model: deliberately no legs.
+function makePlayerAvatar(color=0x9c6a48){return makeLeglessCharacter(color)}
+function makeMonsterAvatar(color=0x553b66){return makeLeglessCharacter(color)}
 function makeRemote(p){
- let g=remotePlayers.get(p.id);if(!g){g=makeBaboon(0x8e9c79);scene.add(g);remotePlayers.set(p.id,g)}
+ let g=remotePlayers.get(p.id);if(!g){g=makeLeglessCharacter(0x8e9c79);scene.add(g);remotePlayers.set(p.id,g)}
  g.position.set(p.x,Math.max(0,p.y-1.6),p.z);
 }
 function setStatusFromRoom(){if(room)status('VR connected · Room '+room.code+' · '+room.players.length+'/12 players')}
@@ -259,7 +262,7 @@ async function startVR(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  document.body.innerHTML='';document.body.style.cssText='margin:0;overflow:hidden;background:#000';
  document.body.appendChild(renderer.domElement);
- scene.add(world);makeArena();localAvatar=makeBaboon(0x9c6a48);scene.add(localAvatar);setupControllers();
+ scene.add(world);makeArena();localAvatar=makeLeglessCharacter(0x9c6a48);scene.add(localAvatar);setupControllers();
  // Camera height is supplied by the headset; the rig itself remains on the ground.
  camera.position.set(0,0,0);rig.position.set(0,0,0);
  try{
