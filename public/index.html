@@ -963,6 +963,20 @@ function updateGorillaMovement(dt){
     // A braced hand anchors the body; once released, stored momentum carries on.
     if(floorTouch&&player.vy<0)player.vy=0;
   }else{
+    // Thumbstick locomotion fallback for VR controllers; arm-swing remains available.
+    const session=renderer.xr.getSession();
+    const leftSource=session?.inputSources?.find(source=>source.handedness==='left'&&source.gamepad);
+    if(leftSource){
+      const axes=leftSource.gamepad.axes||[];
+      const sx=Math.abs(axes[2]||0)>Math.abs(axes[0]||0)?(axes[2]||0):(axes[0]||0);
+      const sy=Math.abs(axes[3]||0)>Math.abs(axes[1]||0)?(axes[3]||0):(axes[1]||0);
+      if(Math.abs(sx)>.15||Math.abs(sy)>.15){
+        const speed=5.5,forwardX=-Math.sin(yaw),forwardZ=-Math.cos(yaw),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw);
+        player.x+=(rightX*sx-forwardX*sy)*speed*dt;
+        player.z+=(rightZ*sx-forwardZ*sy)*speed*dt;
+        player.vx=0;player.vz=0;
+      }
+    }
     player.vy-=9.8*dt;
     player.x+=player.vx*dt;player.y+=player.vy*dt;player.z+=player.vz*dt;
     const drag=Math.pow(.985,dt*60);player.vx*=drag;player.vz*=drag;
@@ -983,7 +997,7 @@ function update(dt){
     if(keys.Space&&jump<=0){jumpV=5;jump=.45;}jump=Math.max(0,jump-dt);if(jump>0||jumpV>0){player.y+=jumpV*dt;jumpV-=15*dt;if(player.y<0){player.y=0;jumpV=0;}}
     const bound=inAdminZone?190:currentMode==='solo_mines'?196:48,depth=inAdminZone?190:currentMode==='solo_mines'?246:43;player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));player.yaw=yaw;
   }
-  if(localAvatar){localAvatar.position.set(player.x,player.y,player.z);localAvatar.rotation.y=yaw;localAvatar.visible=!renderer.xr.isPresenting;}
+  if(localAvatar){localAvatar.position.set(player.x,player.y,player.z);localAvatar.rotation.y=yaw;localAvatar.visible=true;}
   if(!renderer.xr.isPresenting){const camTarget=new T.Vector3(player.x-Math.sin(yaw)*8,player.y+4.4,player.z-Math.cos(yaw)*8);camera.position.lerp(camTarget,1-Math.pow(.001,dt));camera.lookAt(player.x,player.y+1.15,player.z);}
   attackCooldown=Math.max(0,attackCooldown-dt);
   if(['sandbox','solo_mines'].includes(currentMode)){for(const [id,g] of mineMeshes){if(g.visible)g.rotation.y+=dt*.45;}}
