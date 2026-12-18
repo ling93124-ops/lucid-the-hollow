@@ -17,7 +17,7 @@ const CURRENCIES = ["lucidCoins", "hollowCoins", "lucidDiamonds"];
 const ADMIN_KEYS = [process.env.ADMIN_KEY_1, process.env.ADMIN_KEY_2, process.env.ADMIN_KEY_3];
 const adminAttemptsByAddress = new Map();
 const rooms = new Map();
-function adminKeysConfigured(){return ADMIN_KEYS.every(key=>typeof key==="string"&&/^\\d{12}$/.test(key))}
+function adminKeysConfigured(){return ADMIN_KEYS.every(key=>typeof key==="string"&&/^\d{12}$/.test(key))}
 function safeSecretMatch(candidate, expected){
   const a=Buffer.from(String(candidate||"")),b=Buffer.from(String(expected||""));
   return a.length===b.length&&crypto.timingSafeEqual(a,b);
