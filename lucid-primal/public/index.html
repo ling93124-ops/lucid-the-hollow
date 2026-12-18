@@ -1468,11 +1468,13 @@ function startRenderLoop(){
 }
 async function startVR(){
  if(!navigator.xr){status('WebXR is unavailable. Open this site in Meta Quest Browser over HTTPS.');return}
- let supported=false;try{supported=await navigator.xr.isSessionSupported('immersive-vr')}catch{}
- if(!supported){status('Immersive VR is not supported here. Use Meta Quest Browser on Quest 2/3/3S.');return}
- $('enter').disabled=true;status('Connecting to your room…');
+ $('enter').disabled=true;status('Requesting Quest VR session…');
  let session=null;
  try{
+  // IMPORTANT: requestSession must happen immediately during the click gesture.
+  // Do not await support checks or multiplayer/network operations before this call.
+  session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+  status('Connecting to your room…');
   await connectRoom();
   status('Building the VR world…');
   scene=new THREE.Scene();world=new THREE.Group();scene.add(world);
@@ -1496,7 +1498,6 @@ async function startVR(){
   if(tutorialActive)setTutorialStep(0);else if(tutorialHud)tutorialHud.visible=false;
   if(!tutorialActive){lobbyReady=true;if(lobbyGroup)lobbyGroup.visible=true;}
   status('Starting immersive VR…');
-  session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
   await renderer.xr.setSession(session);
   // Only replace the launcher after the scene has been built and the XR session has started.
   document.body.innerHTML='';
