@@ -185,7 +185,7 @@ function mansionBlock(x,y,z,w,h,d,color,collide=true,roughness=.95){
 function makeMansionEnvironment(){
  const stone=0x34383a,stoneDark=0x22292a,wood=0x302318,woodLight=0x4b3321;
  // Wide stone foundation, walkable courtyard and a tall, timber-framed mansion shell.
- mansionBlock(0,-.13,-7,29,.28,23,stoneDark,true);
+ mansionBlock(0,-.13,-7,29,.28,23,stoneDark,false);
  mansionBlock(-14,2.35,-7,.9,4.7,22,stone,true);
  mansionBlock(14,2.35,-7,.9,4.7,22,stone,true);
  mansionBlock(0,2.35,-18,28.8,4.7,.9,stone,true);
@@ -326,7 +326,6 @@ function makeArena(){
  floor.userData.movementSurface=true;colliders.push(floor);
  mansionAmbientLight=new THREE.HemisphereLight(0x879aab,0x111912,.7);scene.add(mansionAmbientLight);
  mansionMoonLight=new THREE.DirectionalLight(0xa6c2df,.62);mansionMoonLight.position.set(-8,18,9);mansionMoonLight.castShadow=true;mansionMoonLight.shadow.mapSize.set(1024,1024);scene.add(mansionMoonLight);
- addForestLantern; // Keep the forest helper available for the tutorial path.
  makeMansionEnvironment();
  lobbyGroup=new THREE.Group();scene.add(lobbyGroup);
  makeComputer();addLobbyDestinations();
