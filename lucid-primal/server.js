@@ -151,6 +151,9 @@ wss.on("connection", ws => {
       if (previousRoom.monsterId === player.id) previousRoom.monsterId = null;
       if (previousRoom.players.size === 0) rooms.delete(previousRoom.code);
       player.room = destination;
+      player.admin = false;
+      player.adminAttempts = 0;
+      player.adminLockedUntil = 0;
       player.vote = { mode: destination.mode, map: destination.map };
       destination.players.set(player.id, player);
       if (!destination.hostId) destination.hostId = player.id;
