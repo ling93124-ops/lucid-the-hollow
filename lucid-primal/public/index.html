@@ -522,20 +522,24 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
   forearm.position.set(0,-.63,-.005);forearm.castShadow=true;armGroup.add(forearm);
   const palm=new THREE.Mesh(new THREE.SphereGeometry(.155,12,10),mat);
   palm.position.set(0,-.84,-.025);palm.scale.set(1,.82,.72);armGroup.add(palm);
-  // Three fingers plus one thumb, with visible knuckles.
+  // Three straight fingers, each built as one attached piece with a palm-overlapping knuckle.
   for(let finger=0;finger<3;finger++){
    const x=(finger-1)*.085;
-   const proximal=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.105,4,7),mat);
-   proximal.position.set(x,-.965,-.065);proximal.rotation.x=-.16;armGroup.add(proximal);
-   const distal=new THREE.Mesh(new THREE.CapsuleGeometry(.023,.075,4,7),mat);
-   distal.position.set(x,-1.075,-.085);distal.rotation.x=-.22;armGroup.add(distal);
-   const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.029,7,6),mat);
-   knuckle.position.set(x,-.925,-.07);armGroup.add(knuckle);
+   const fingerGroup=new THREE.Group();
+   fingerGroup.position.set(x,-.93,-.085);
+   const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.03,9,7),mat);
+   knuckle.position.set(0,-.012,0);fingerGroup.add(knuckle);
+   const fingerMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.105,5,8),mat);
+   fingerMesh.position.set(0,-.075,0);fingerGroup.add(fingerMesh);
+   armGroup.add(fingerGroup);
   }
-  const thumb=new THREE.Group();thumb.position.set(side*.13,-.86,-.09);thumb.rotation.z=side*-.72;
-  const thumbBase=new THREE.Mesh(new THREE.CapsuleGeometry(.033,.105,4,7),mat);thumbBase.position.set(side*.045,-.045,0);thumb.add(thumbBase);
-  const thumbTip=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.075,4,7),mat);thumbTip.position.set(side*.085,-.125,-.015);thumb.add(thumbTip);
-  armGroup.add(thumb);
+  // One continuous thumb, rooted inside the palm so it cannot float away.
+  const thumb=new THREE.Group();thumb.position.set(side*.115,-.88,-.075);
+  const thumbKnuckle=new THREE.Mesh(new THREE.SphereGeometry(.032,9,7),mat);
+  thumbKnuckle.position.set(0,-.01,0);thumb.add(thumbKnuckle);
+  const thumbMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.105,5,8),mat);
+  thumbMesh.position.set(side*.035,-.065,0);thumbMesh.rotation.z=side*.48;
+  thumb.add(thumbMesh);armGroup.add(thumb);
   const wristBand=new THREE.Mesh(new THREE.TorusGeometry(.142,.026,7,18),new THREE.MeshStandardMaterial({color:monsterIndex>=0?0x34313c:0x3eaaa0,roughness:.7}));
   wristBand.position.set(0,-.76,0);wristBand.rotation.x=Math.PI/2;armGroup.add(wristBand);
   g.add(armGroup);arms[name]=armGroup;
@@ -804,16 +808,21 @@ function makeTrackedHandModel(side=1){
  const palm=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),fur);palm.scale.set(1,.82,.48);hand.add(palm);
  const fingers=[];
  for(let finger=0;finger<3;finger++){
-  const group=new THREE.Group();group.position.set((finger-1)*.061,.005,-.045);
-  const proximal=new THREE.Mesh(new THREE.CapsuleGeometry(.021,.072,4,7),fur);
-  proximal.rotation.x=-Math.PI/2;proximal.position.z=-.048;group.add(proximal);
-  const distal=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.065,4,7),fur);
-  distal.rotation.x=-Math.PI/2;distal.position.z=-.115;group.add(distal);
+  const group=new THREE.Group();
+  group.position.set((finger-1)*.061,-.018,-.04);
+  const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.024,9,7),fur);
+  knuckle.position.set(0,0,.006);group.add(knuckle);
+  // One continuous capsule per finger, overlapping the palm and pointing straight forward.
+  const fingerMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.021,.09,5,8),fur);
+  fingerMesh.rotation.x=-Math.PI/2;fingerMesh.position.z=-.066;group.add(fingerMesh);
   hand.add(group);fingers.push(group);
  }
- const thumb=new THREE.Group();thumb.position.set(side*.092,-.005,-.01);thumb.rotation.y=side*.55;thumb.rotation.x=-.4;
- const thumbMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.024,.09,4,7),fur);
- thumbMesh.rotation.x=-Math.PI/2;thumbMesh.position.set(side*.025,0,-.055);thumb.add(thumbMesh);hand.add(thumb);
+ const thumb=new THREE.Group();thumb.position.set(side*.085,-.012,-.025);
+ const thumbKnuckle=new THREE.Mesh(new THREE.SphereGeometry(.026,9,7),fur);
+ thumbKnuckle.position.set(0,0,.006);thumb.add(thumbKnuckle);
+ const thumbMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.023,.085,5,8),fur);
+ thumbMesh.rotation.set(-Math.PI/2,side*.48,0);thumbMesh.position.set(side*.022,0,-.055);
+ thumb.add(thumbMesh);hand.add(thumb);
  hand.userData.fingers=fingers;hand.userData.thumb=thumb;return hand;
 }
 function setupControllers(){
@@ -827,11 +836,10 @@ function updateTrackedHandGestures(){
  hands.forEach((controller,i)=>{
   const button=session.inputSources[i]?.gamepad?.buttons?.[1];
   const grip=THREE.MathUtils.clamp(Number(button?.value)||(button?.pressed?1:0),0,1);
-  controller.userData.handModel?.userData.fingers?.forEach((finger,index)=>{
-   finger.rotation.x=THREE.MathUtils.lerp(finger.rotation.x,.08+grip*(.8+index*.035),.42);
-  });
+  // Keep the fingers straight and attached to the palm; grip does not twist them loose.
+  controller.userData.handModel?.userData.fingers?.forEach(finger=>finger.rotation.set(0,0,0));
   const thumb=controller.userData.handModel?.userData.thumb;
-  if(thumb)thumb.rotation.x=THREE.MathUtils.lerp(thumb.rotation.x,-.4-grip*.42,.42);
+  if(thumb)thumb.rotation.set(0,0,0);
  });
 }
 function controllerWorldPosition(controller){
