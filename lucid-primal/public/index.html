@@ -73,12 +73,14 @@ renderRoster();
 const goreSelect=$('goreIntensity');
 if(goreSelect){goreSelect.value=goreIntensity;goreSelect.addEventListener('change',()=>{goreIntensity=goreSelect.value;goreConfig=GORE_CONFIG[goreIntensity]||GORE_CONFIG.high;try{localStorage.setItem('lucidPrimalGore',goreIntensity)}catch{}})}
 const colliders=[],movementSurfaces=[],remotePlayers=new Map(),hands=[],boardTargets=[],computerTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
-const HAND_CONTACT_RADIUS=.92,contactBox=new THREE.Box3(),contactPoint=new THREE.Vector3(),contactDelta=new THREE.Vector3();
+const HAND_CONTACT_RADIUS=1.08,contactBox=new THREE.Box3(),contactPoint=new THREE.Vector3(),contactDelta=new THREE.Vector3();
+const handLocalScratch=[new THREE.Vector3(),new THREE.Vector3()];
 let computerPage='play',computerScreen=null;
 const PORTAL_DESTINATIONS=[{title:'THE SHOP',page:'shop',x:-14,z:-12,color:0xc8ff75},{title:'THE CAVES',page:'caves',x:14,z:-12,color:0x83baff},{title:'PLAY',page:'play',x:0,z:16,color:0xd9a6ff}];
 const handCombatLast=[new THREE.Vector3(),new THREE.Vector3()],gripWasDown=[false,false],grabStarts=[null,null],lastPunchAt=[0,0];
 let combatHandInitialized=false;
 let velocity=new THREE.Vector3(),grounded=true,handInitialized=false,moveAccumulator=0;
+const MAX_GROUND_SPEED=9.6,MAX_AIR_SPEED=8.8,HAND_PUSH_GAIN=10.4;
 const clock=new THREE.Clock();
 const tempMatrix=new THREE.Matrix4(),raycaster=new THREE.Raycaster();
 const MODES=[['Sandbox','sandbox'],['Hide & Seek','hide_seek'],['Hunt','hunt'],['Bounty','bounty'],['Lights Out','lights_out'],['UFC','ufc'],['WWE','wwe'],['Cave','cave']];
@@ -312,27 +314,45 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
  g.add(headGroup);g.userData.faceGroup=headGroup;
  const arms={};
  for(const [side,name] of [[-1,'leftArm'],[1,'rightArm']]){
-  const armGroup=new THREE.Group();armGroup.name=name;armGroup.position.set(side*.49,.88,-.02);armGroup.rotation.z=side*.58;
-  const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.15,.43,6,9),mat);upper.position.set(side*.02,-.045,0);armGroup.add(upper);
-  const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.125,.34,6,9),mat);forearm.position.set(side*.16,-.28,-.015);armGroup.add(forearm);
-  const hand=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),mat);hand.position.set(side*.34,-.42,-.01);armGroup.add(hand);
-  // Four small fingers and a thumb on each hand, still built as a single detachable arm.
-  for(let finger=0;finger<4;finger++){
-   const digit=new THREE.Mesh(new THREE.CapsuleGeometry(.028,.095,3,6),mat);
-   digit.position.set(side*(.34+.055+finger*.025),-.51,-.075+finger*.047);digit.rotation.z=side*-.12;armGroup.add(digit);
+  const armGroup=new THREE.Group();armGroup.name=name;
+  armGroup.position.set(side*.49,1.08,-.02);
+  const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.42,7,10),mat);
+  upper.position.set(0,-.22,0);upper.castShadow=true;armGroup.add(upper);
+  const elbow=new THREE.Mesh(new THREE.SphereGeometry(.145,12,10),mat);elbow.position.set(0,-.45,0);armGroup.add(elbow);
+  const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.36,7,10),mat);
+  forearm.position.set(0,-.63,-.005);forearm.castShadow=true;armGroup.add(forearm);
+  const palm=new THREE.Mesh(new THREE.SphereGeometry(.155,12,10),mat);
+  palm.position.set(0,-.84,-.025);palm.scale.set(1,.82,.72);armGroup.add(palm);
+  // Three fingers plus one thumb, with visible knuckles.
+  for(let finger=0;finger<3;finger++){
+   const x=(finger-1)*.085;
+   const proximal=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.105,4,7),mat);
+   proximal.position.set(x,-.965,-.065);proximal.rotation.x=-.16;armGroup.add(proximal);
+   const distal=new THREE.Mesh(new THREE.CapsuleGeometry(.023,.075,4,7),mat);
+   distal.position.set(x,-1.075,-.085);distal.rotation.x=-.22;armGroup.add(distal);
+   const knuckle=new THREE.Mesh(new THREE.SphereGeometry(.029,7,6),mat);
+   knuckle.position.set(x,-.925,-.07);armGroup.add(knuckle);
   }
-  const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.035,.10,3,6),mat);
-  thumb.position.set(side*.29,-.48,-.15);thumb.rotation.x=.8;thumb.rotation.z=side*.65;armGroup.add(thumb);
+  const thumb=new THREE.Group();thumb.position.set(side*.13,-.86,-.09);thumb.rotation.z=side*-.72;
+  const thumbBase=new THREE.Mesh(new THREE.CapsuleGeometry(.033,.105,4,7),mat);thumbBase.position.set(side*.045,-.045,0);thumb.add(thumbBase);
+  const thumbTip=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.075,4,7),mat);thumbTip.position.set(side*.085,-.125,-.015);thumb.add(thumbTip);
+  armGroup.add(thumb);
+  const wristBand=new THREE.Mesh(new THREE.TorusGeometry(.142,.026,7,18),new THREE.MeshStandardMaterial({color:monsterIndex>=0?0x34313c:0x3eaaa0,roughness:.7}));
+  wristBand.position.set(0,-.76,0);wristBand.rotation.x=Math.PI/2;armGroup.add(wristBand);
   g.add(armGroup);arms[name]=armGroup;
-  const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),mat);
-  shoulder.position.set(side*.46,1.08,-.02);g.add(shoulder);
+  const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.19,12,10),mat);shoulder.position.set(side*.46,1.08,-.02);g.add(shoulder);
+  for(let tuft=0;tuft<3;tuft++){
+   const fur=new THREE.Mesh(new THREE.ConeGeometry(.045,.15,6),mat);
+   fur.position.set(side*(.42+tuft*.055),1.22,-.015+tuft*.035);fur.rotation.z=side*.45;fur.rotation.x=-.25;g.add(fur);
+  }
+  armGroup.userData.restDirection=new THREE.Vector3(0,-1,0);armGroup.userData.restLength=.94;
  }
  // Curled tail adds a readable silhouette without adding legs.
  const tailCurve=new THREE.CatmullRomCurve3([
   new THREE.Vector3(0,.88,.22),new THREE.Vector3(.08,.57,.45),new THREE.Vector3(.25,.36,.66),
   new THREE.Vector3(.42,.48,.83),new THREE.Vector3(.38,.72,.95)
  ]);
- const tail=new THREE.Mesh(new THREE.TubeGeometry(tailCurve,20,.055,7,false),mat);tail.castShadow=true;g.add(tail);
+ const tail=new THREE.Mesh(new THREE.TubeGeometry(tailCurve,24,.065,8,false),mat);tail.castShadow=true;g.add(tail);g.userData.tail=tail;
  if(info){
   const accent=new THREE.MeshStandardMaterial({color:0xc8ff75,roughness:.7});
   if([1,9,16,18].includes(monsterIndex)){
@@ -342,6 +362,7 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
   if([5,8,13,18].includes(monsterIndex)){const ring=new THREE.Mesh(new THREE.TorusGeometry(.36,.055,7,18),accent);ring.position.y=1.57;g.add(ring)}
   if([10,11,14,19].includes(monsterIndex)){const aura=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshBasicMaterial({color:info[4],transparent:true,opacity:.13,wireframe:true}));aura.position.y=1.08;g.add(aura)}
  }
+ g.userData.armGroups=arms;
  g.userData.parts={head:headGroup,leftArm:arms.leftArm,rightArm:arms.rightArm};
  g.userData.detached={head:false,leftArm:false,rightArm:false};g.userData.stumps={};
  g.userData.role='monster';g.userData.monsterIndex=monsterIndex;
@@ -469,10 +490,43 @@ function makeRemote(p){
   if(g)scene.remove(g);
   g=createAvatarFor({...p,role:desiredRole,selectedMonster:desiredMonster});scene.add(g);remotePlayers.set(p.id,g);
  }
- g.position.set(p.x,Math.max(0,p.y-1.6),p.z);
+ if(!g.userData.targetPosition)g.position.set(p.x,Math.max(0,p.y-1.6),p.z);
+ setRemoteTargets(g,p);
+ g.rotation.y=Number.isFinite(Number(p.yaw))?Number(p.yaw):0;
+ if(g.userData.currentHands)updateAvatarArms(g,g.userData.currentHands,.8);
  syncAvatarCombat(g,p,p.id);
 }
 function getLocalPlayerState(){return room?.players?.find(p=>p.id===selfId)||null}
+function setFirstPersonAvatarView(avatar){
+ if(!avatar)return;
+ if(avatar.userData.faceGroup)avatar.userData.faceGroup.visible=false;
+ if(avatar.userData.tail)avatar.userData.tail.visible=false;
+ avatar.userData.firstPerson=true;
+}
+function updateAvatarArms(avatar,worldHands,smoothing=1){
+ if(!avatar?.userData?.armGroups||!Array.isArray(worldHands))return;
+ avatar.updateMatrixWorld(true);
+ for(let i=0;i<2;i++){
+  const world=worldHands[i];if(!world||![world.x,world.y,world.z].every(Number.isFinite))continue;
+  const side=i===0?-1:1,arm=avatar.userData.armGroups[side<0?'leftArm':'rightArm'];
+  if(!arm||!arm.parent)continue;
+  const shoulder=new THREE.Vector3(side*.49,1.08,-.02);
+  const wrist=avatar.worldToLocal(new THREE.Vector3(world.x,world.y,world.z));
+  const direction=wrist.sub(shoulder),distance=THREE.MathUtils.clamp(direction.length(),.46,1.28);
+  direction.normalize();
+  const desired=new THREE.Quaternion().setFromUnitVectors(arm.userData.restDirection,direction);
+  arm.position.copy(shoulder);arm.quaternion.slerp(desired,THREE.MathUtils.clamp(smoothing,0,1));
+  arm.scale.set(1,distance/arm.userData.restLength,1);
+ }
+}
+function setRemoteTargets(g,p){
+ g.userData.targetPosition=new THREE.Vector3(Number(p.x)||0,Math.max(0,(Number(p.y)||1.6)-1.6),Number(p.z)||0);
+ g.userData.targetYaw=Number.isFinite(Number(p.yaw))?Number(p.yaw):0;
+ if(Array.isArray(p.hands)&&p.hands.length===2){
+  g.userData.targetHands=p.hands.map(h=>new THREE.Vector3(Number(h.x)||0,Number(h.y)||0,Number(h.z)||0));
+  if(!g.userData.currentHands)g.userData.currentHands=g.userData.targetHands.map(v=>v.clone());
+ }
+}
 function syncLocalAvatar(){
  if(!scene)return;
  const p=getLocalPlayerState();if(!p)return;
@@ -481,8 +535,8 @@ function syncLocalAvatar(){
   if(localAvatar)scene.remove(localAvatar);
   localAvatar=createAvatarFor(p);scene.add(localAvatar);
  }
- // Hide only the local copy of the face: other players construct their own fully visible copy.
- if(localAvatar.userData.faceGroup)localAvatar.userData.faceGroup.visible=false;
+ // First-person view shows only torso and tracked arms; remote copies keep the complete avatar.
+ setFirstPersonAvatarView(localAvatar);
  syncAvatarCombat(localAvatar,p,selfId);
 }
 function syncRoomAvatars(){
@@ -532,12 +586,41 @@ function connectRoom(){
 }
 function send(type,data={}){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type,...data}))}
 function updateBoard(){updateComputerScreen();}
+function makeTrackedHandModel(side=1){
+ const hand=new THREE.Group();
+ const fur=new THREE.MeshStandardMaterial({color:0x98633f,roughness:.9});
+ const palm=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),fur);palm.scale.set(1,.82,.48);hand.add(palm);
+ const fingers=[];
+ for(let finger=0;finger<3;finger++){
+  const group=new THREE.Group();group.position.set((finger-1)*.061,.005,-.045);
+  const proximal=new THREE.Mesh(new THREE.CapsuleGeometry(.021,.072,4,7),fur);
+  proximal.rotation.x=-Math.PI/2;proximal.position.z=-.048;group.add(proximal);
+  const distal=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.065,4,7),fur);
+  distal.rotation.x=-Math.PI/2;distal.position.z=-.115;group.add(distal);
+  hand.add(group);fingers.push(group);
+ }
+ const thumb=new THREE.Group();thumb.position.set(side*.092,-.005,-.01);thumb.rotation.y=side*.55;thumb.rotation.x=-.4;
+ const thumbMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.024,.09,4,7),fur);
+ thumbMesh.rotation.x=-Math.PI/2;thumbMesh.position.set(side*.025,0,-.055);thumb.add(thumbMesh);hand.add(thumb);
+ hand.userData.fingers=fingers;hand.userData.thumb=thumb;return hand;
+}
 function setupControllers(){
  for(let i=0;i<2;i++){
   const c=renderer.xr.getController(i);c.userData.index=i;rig.add(c);
-  const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),new THREE.MeshStandardMaterial({color:0xc8ff75,roughness:.5}));
-  c.add(hand);hands.push(c);
+  const handModel=makeTrackedHandModel(i===0?-1:1);c.add(handModel);c.userData.handModel=handModel;hands.push(c);
  }
+}
+function updateTrackedHandGestures(){
+ const session=renderer.xr.getSession();if(!session)return;
+ hands.forEach((controller,i)=>{
+  const button=session.inputSources[i]?.gamepad?.buttons?.[1];
+  const grip=THREE.MathUtils.clamp(Number(button?.value)||(button?.pressed?1:0),0,1);
+  controller.userData.handModel?.userData.fingers?.forEach((finger,index)=>{
+   finger.rotation.x=THREE.MathUtils.lerp(finger.rotation.x,.08+grip*(.8+index*.035),.42);
+  });
+  const thumb=controller.userData.handModel?.userData.thumb;
+  if(thumb)thumb.rotation.x=THREE.MathUtils.lerp(thumb.rotation.x,-.4-grip*.42,.42);
+ });
 }
 function controllerWorldPosition(controller){
  const p=new THREE.Vector3();controller.getWorldPosition(p);return p;
@@ -672,56 +755,63 @@ function cacheMovementSurfaces(){
   if(!bounds.isEmpty())movementSurfaces.push({object,bounds});
  }
 }
-function findMovementSurface(handPosition){
+function findMovementContact(handPosition){
+ let best=null,bestDistance=Infinity;
  for(const surface of movementSurfaces){
-  const bounds=surface.bounds;
-  if(bounds.containsPoint(handPosition))return surface;
-  bounds.clampPoint(handPosition,contactPoint);
-  if(contactPoint.distanceToSquared(handPosition)<=HAND_CONTACT_RADIUS*HAND_CONTACT_RADIUS)return surface;
+  const bounds=surface.bounds;bounds.clampPoint(handPosition,contactPoint);
+  const offset=handPosition.clone().sub(contactPoint);
+  let distance=offset.length(),normal;
+  if(distance>.0005)normal=offset.multiplyScalar(1/distance);
+  else{
+   const gaps=[
+    {d:Math.abs(handPosition.x-bounds.min.x),n:new THREE.Vector3(-1,0,0)},
+    {d:Math.abs(bounds.max.x-handPosition.x),n:new THREE.Vector3(1,0,0)},
+    {d:Math.abs(handPosition.y-bounds.min.y),n:new THREE.Vector3(0,-1,0)},
+    {d:Math.abs(bounds.max.y-handPosition.y),n:new THREE.Vector3(0,1,0)},
+    {d:Math.abs(handPosition.z-bounds.min.z),n:new THREE.Vector3(0,0,-1)},
+    {d:Math.abs(bounds.max.z-handPosition.z),n:new THREE.Vector3(0,0,1)}
+   ].sort((a,b)=>a.d-b.d);
+   normal=gaps[0].n;distance=0;
+   if(surface.object.userData.movementSurface)normal.set(0,1,0);
+  }
+  if(distance<=HAND_CONTACT_RADIUS&&distance<bestDistance){bestDistance=distance;best={surface,normal,distance}}
  }
- return null;
+ return best;
 }
 function handPushAndPhysics(dt){
- const xrFrame=renderer.xr.getFrame(),session=renderer.xr.getSession();
- if(!xrFrame||!session)return;
+ const xrFrame=renderer.xr.getFrame(),session=renderer.xr.getSession();if(!xrFrame||!session)return;
  if(!handInitialized){
   hands.forEach((controller,i)=>handLast[i].copy(controllerWorldPosition(controller).sub(rig.position)));
   handInitialized=true;return;
  }
- const bodyPush=new THREE.Vector3();
- let verticalImpulse=0;
- hands.forEach((controller,i)=>{
-  const worldPosition=controllerWorldPosition(controller);
-  const localPosition=contactDelta.copy(worldPosition).sub(rig.position);
+ for(let i=0;i<hands.length;i++){
+  const worldPosition=controllerWorldPosition(hands[i]);
+  const localPosition=handLocalScratch[i].copy(worldPosition).sub(rig.position);
   const delta=localPosition.clone().sub(handLast[i]);
-  const surface=findMovementSurface(worldPosition);
-  if(surface&&delta.lengthSq()>.00004){
-   // Push the body opposite the hand's movement while the hand overlaps a real surface.
-   // Downward floor strokes therefore launch the player upward, just like fan-game GTAG movement.
-   const impulse=delta.multiplyScalar(-1.35);
-   bodyPush.x+=impulse.x;
-   bodyPush.z+=impulse.z;
-   verticalImpulse+=impulse.y;
+  const contact=findMovementContact(worldPosition);
+  if(contact&&delta.lengthSq()>.000025){
+   const normalSpeed=delta.dot(contact.normal),allowedDelta=delta.clone();
+   // Only the component moving away from a surface is removed; planted-hand strokes push smoothly.
+   if(normalSpeed>0)allowedDelta.addScaledVector(contact.normal,-normalSpeed);
+   const reach=1-(contact.distance/HAND_CONTACT_RADIUS)*.28;
+   velocity.addScaledVector(allowedDelta,-HAND_PUSH_GAIN*THREE.MathUtils.clamp(reach,.58,1));
   }
   handLast[i].copy(localPosition);
- });
- // Apply the hand impulse before gravity. A single hand can jump; two hands stack their impulses.
- bodyPush.clampLength(0,.28);
- rig.position.x+=bodyPush.x;
- rig.position.z+=bodyPush.z;
- if(verticalImpulse>.012)velocity.y=Math.min(8.5,velocity.y+verticalImpulse*20);
- else if(verticalImpulse<-.02)velocity.y=Math.max(-12,velocity.y+verticalImpulse*8);
- velocity.y-=9.81*dt;
- rig.position.y+=velocity.y*dt;
+ }
+ const horizontalSpeed=Math.hypot(velocity.x,velocity.z),maxSpeed=grounded?MAX_GROUND_SPEED:MAX_AIR_SPEED;
+ if(horizontalSpeed>maxSpeed){const scale=maxSpeed/horizontalSpeed;velocity.x*=scale;velocity.z*=scale}
+ velocity.y=THREE.MathUtils.clamp(velocity.y,-12,8.8);
+ const drag=Math.exp(-(grounded?4.8:.34)*dt);velocity.x*=drag;velocity.z*=drag;
+ velocity.y-=9.81*dt;rig.position.addScaledVector(velocity,dt);
+ if(rig.position.x<-19.5){rig.position.x=-19.5;velocity.x=Math.max(0,velocity.x)}
+ if(rig.position.x>19.5){rig.position.x=19.5;velocity.x=Math.min(0,velocity.x)}
+ if(rig.position.z<-19.5){rig.position.z=-19.5;velocity.z=Math.max(0,velocity.z)}
+ if(rig.position.z>19.5){rig.position.z=19.5;velocity.z=Math.min(0,velocity.z)}
  if(rig.position.y<=0){
-  rig.position.y=0;
-  if(velocity.y<0)velocity.y=0;
-  grounded=true;
+  rig.position.y=0;if(velocity.y<0)velocity.y=0;grounded=true;
+  const groundDrag=Math.exp(-2.2*dt);velocity.x*=groundDrag;velocity.z*=groundDrag;
  }else grounded=false;
- // Keep the player inside the arena and below the server's validated world-height limit.
- rig.position.x=THREE.MathUtils.clamp(rig.position.x,-19.5,19.5);
- rig.position.z=THREE.MathUtils.clamp(rig.position.z,-19.5,19.5);
- rig.position.y=THREE.MathUtils.clamp(rig.position.y,0,5.2);
+ if(rig.position.y>5.2){rig.position.y=5.2;velocity.y=Math.min(0,velocity.y)}
 }
 function startRenderLoop(){
  renderer.setAnimationLoop((time,frame)=>{
@@ -729,9 +819,32 @@ function startRenderLoop(){
   if(renderer.xr.isPresenting){handleBoardInput();handleCombatInput(dt);handPushAndPhysics(dt);updateLooseParts(dt)}
   moveAccumulator+=dt;
   if(moveAccumulator>.08&&renderer.xr.isPresenting){
-   moveAccumulator=0;const p=camera.getWorldPosition(new THREE.Vector3());send('move',{x:p.x,y:p.y,z:p.z});
+   moveAccumulator=0;
+   const p=camera.getWorldPosition(new THREE.Vector3()),forward=camera.getWorldDirection(new THREE.Vector3());
+   const networkHands=hands.map(controller=>{const h=controllerWorldPosition(controller);return{x:h.x,y:h.y,z:h.z}});
+   send('move',{x:p.x,y:p.y,z:p.z,yaw:Math.atan2(-forward.x,-forward.z),hands:networkHands});
   }
-  if(localAvatar&&renderer.xr.isPresenting){const head=camera.getWorldPosition(new THREE.Vector3());localAvatar.position.set(head.x,Math.max(0,head.y-1.55),head.z);const forward=camera.getWorldDirection(new THREE.Vector3());localAvatar.rotation.y=Math.atan2(-forward.x,-forward.z)}
+  if(localAvatar&&renderer.xr.isPresenting){
+   const head=camera.getWorldPosition(new THREE.Vector3());
+   localAvatar.position.set(head.x,Math.max(0,head.y-1.55),head.z);
+   const forward=camera.getWorldDirection(new THREE.Vector3());
+   localAvatar.rotation.y=Math.atan2(-forward.x,-forward.z);
+   localAvatar.updateMatrixWorld(true);
+   updateAvatarArms(localAvatar,hands.map(controller=>controllerWorldPosition(controller)),.92);
+   updateTrackedHandGestures();
+  }
+  const remoteAlpha=1-Math.exp(-17*dt);
+  for(const g of remotePlayers.values()){
+   if(g.userData.targetPosition){
+    g.position.lerp(g.userData.targetPosition,remoteAlpha);
+    const targetYaw=Number(g.userData.targetYaw)||0;
+    g.rotation.y+=Math.atan2(Math.sin(targetYaw-g.rotation.y),Math.cos(targetYaw-g.rotation.y))*remoteAlpha;
+   }
+   if(g.userData.targetHands&&g.userData.currentHands){
+    for(let i=0;i<2;i++)g.userData.currentHands[i].lerp(g.userData.targetHands[i],remoteAlpha);
+    updateAvatarArms(g,g.userData.currentHands,.45);
+   }
+  }
   renderer.render(scene,camera);
  });
 }
@@ -757,7 +870,7 @@ async function startVR(){
   makeArena();cacheMovementSurfaces();
   localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});
   scene.add(localAvatar);syncRoomAvatars();setupControllers();
-  camera.position.set(0,0,0);rig.position.set(0,0,0);
+  camera.position.set(0,0,0);rig.position.set(0,0,0);velocity.set(0,0,0);handInitialized=false;combatHandInitialized=false;
   status('Starting immersive VR…');
   session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
   await renderer.xr.setSession(session);
