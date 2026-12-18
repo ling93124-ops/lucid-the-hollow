@@ -6,27 +6,20 @@
 <style>
 :root{color-scheme:dark;font-family:system-ui,Segoe UI,sans-serif;background:#070b0b;color:#f5f7ed}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 20%,#263d2b,#101914 48%,#070b0b 85%);display:grid;place-items:center;padding:20px}
-main{width:min(720px,100%);border:1px solid #435343;background:#101914ed;border-radius:22px;padding:clamp(22px,5vw,42px);box-shadow:0 24px 100px #0009}
+main{width:min(480px,100%);border:1px solid #334239;background:#0a100dee;border-radius:22px;padding:clamp(22px,5vw,42px);box-shadow:0 24px 100px #0009;text-align:center}
 .kicker{letter-spacing:.2em;color:#b8d58d;font-size:11px;font-weight:900}.logo{font-size:clamp(38px,9vw,72px);line-height:1;font-weight:1000;letter-spacing:-.07em;margin:12px 0}.logo span{color:#c8ff75}
 p{color:#c3cebf;line-height:1.55}.notice{border:1px solid #667d4b;background:#1a2919;border-radius:14px;padding:14px;margin:20px 0}
-label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{font:inherit;border-radius:10px;padding:12px 14px;border:1px solid #52634c;background:#0b110d;color:#fff}input{width:100%}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}button{cursor:pointer;font-weight:850}button.primary{background:#c8ff75;color:#111a0b;border-color:#c8ff75}button:disabled{opacity:.45;cursor:not-allowed}#status{font-size:13px;color:#c8ff75;min-height:22px;margin-top:14px}.small{font-size:12px;color:#9eab9b}.hidden{display:none!important}
+label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{font:inherit;border-radius:10px;padding:12px 14px;border:1px solid #52634c;background:#0b110d;color:#fff}input{width:100%}.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:24px}button{cursor:pointer;font-weight:850}button.primary{background:#c8ff75;color:#111a0b;border-color:#c8ff75;min-width:220px}button:disabled{opacity:.45;cursor:not-allowed}#status{font-size:13px;color:#c8ff75;min-height:22px;margin-top:14px}.small{font-size:12px;color:#9eab9b}.hidden{display:none!important}
 #roster{margin-top:22px;border-top:1px solid #435343;padding-top:18px}#rosterHead{display:flex;justify-content:space-between;gap:12px;align-items:center}#rosterGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin-top:12px}.monster{padding:11px;text-align:left;background:#17231a;border:1px solid #435343;border-radius:12px;min-height:112px}.monster.selected{border:2px solid #c8ff75;background:#26371f}.monster.locked{opacity:.55}.monster b{display:block;color:#f5f7ed}.monster small{display:block;color:#aab8a3;margin-top:5px;line-height:1.35}.monster .unlock{color:#c8ff75;font-weight:800}#progress{height:8px;background:#29352a;border-radius:9px;overflow:hidden;margin-top:8px}#progressFill{height:100%;width:0;background:#c8ff75}
 .goreSettings{margin-top:16px;padding:12px;border:1px solid #435343;border-radius:12px;background:#0b130e}.goreSettings label{margin:0 0 7px}.goreSettings select{width:100%;font:inherit;padding:10px;border-radius:9px;background:#101914;color:#fff;border:1px solid #52634c}
 </style>
 </head>
 <body>
-<main>
+<main id="launchPanel">
  <div class="kicker">META QUEST · WEBXR · MULTIPLAYER</div>
  <div class="logo">LUCID<span>:</span> PRIMAL</div>
- <p>A wild VR world built around arm-swing movement. Your headset and VR controllers are your body. There is no desktop gameplay mode.</p>
- <div class="notice"><b>VR headset required</b><br><span class="small">Open this page in the Meta Quest Browser on Quest 2, Quest 3 or Quest 3S. Enter immersive VR to play. On a PC this page is only a launcher/diagnostics screen.</span></div>
- <label for="player">Baboon name</label><input id="player" maxlength="16" value="Player" autocomplete="nickname">
- <label for="code">Room code (leave blank to create a room)</label><input id="code" maxlength="6" placeholder="6-character code">
  <div class="actions"><button id="enter" class="primary">ENTER VR WORLD</button></div>
- <section class="goreSettings"><label for="goreIntensity">Combat effects intensity</label><select id="goreIntensity"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High (stylised)</option></select><div class="small">Changes blood particles and impact effects. No realistic anatomical detail.</div></section>
- <section id="roster"><div id="rosterHead"><b>MONSTER ROSTER</b><span id="levelLabel" class="small">LEVEL 1</span></div><div class="small" id="xpLabel">0 / 100 XP to next level</div><div id="progress"><div id="progressFill"></div></div><div id="selectedLabel" class="small" style="margin-top:10px">Selected: Ling Ling</div><div id="rosterGrid"></div></section>
- <div id="status">Checking WebXR support…</div>
- <p class="small">Prototype: monster selection, local XP progression, room codes and VR arena. Progress is currently saved on this device only; full monster abilities and permanent online profiles are still in development.</p>
+ <div id="status">Open this page in Meta Quest Browser, then enter VR.</div>
 </main>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
@@ -76,6 +69,9 @@ const colliders=[],movementSurfaces=[],remotePlayers=new Map(),hands=[],boardTar
 const HAND_CONTACT_RADIUS=1.08,contactBox=new THREE.Box3(),contactPoint=new THREE.Vector3(),contactDelta=new THREE.Vector3();
 const handLocalScratch=[new THREE.Vector3(),new THREE.Vector3()];
 let computerPage='play',computerScreen=null,lobbyGroup=null;
+let computerRig=null,computerMouse=null,computerMousePad=null,computerCursor=null,mouseHeldBy=-1;
+const mouseGripWasDown=[false,false];
+let computerTypingBuffer='';
 let hatchAssembly=null,hatchPanelPivot=null,hatchLabel=null,hatchOpen=false,industrialDoors=[];
 const HATCH={x:0,z:-5.72,halfWidth:1.18,halfDepth:1.08};
 const UNDERGROUND_FLOOR=-6.15;
@@ -579,8 +575,8 @@ function makeArena(){
  ring.rotation.x=-Math.PI/2;ring.position.set(0,.015,-5.7);lobbyGroup.add(ring);
 }
 
-function addComputerTarget(mesh,action,dynamic=false){
- mesh.userData.action=action;(lobbyGroup||scene).add(mesh);computerTargets.push(mesh);
+function addComputerTarget(mesh,action,dynamic=false,parent=null){
+ mesh.userData.action=action;(parent||lobbyGroup||scene).add(mesh);computerTargets.push(mesh);
  if(dynamic)computerDynamicTargets.push(mesh);
  return mesh;
 }
@@ -588,44 +584,66 @@ const computerDynamicTargets=[];
 function clearComputerDynamicTargets(){
  for(const mesh of computerDynamicTargets){mesh.parent?.remove(mesh);mesh.geometry?.dispose();mesh.material?.map?.dispose();mesh.material?.dispose()}
  computerDynamicTargets.length=0;
- for(let i=computerTargets.length-1;i>=0;i--)if(computerTargets[i].userData.dynamic){computerTargets.splice(i,1)}
+ for(let i=computerTargets.length-1;i>=0;i--)if(computerTargets[i].userData.dynamic)computerTargets.splice(i,1);
 }
 function makeComputerButton(label,x,y,w,action){
  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,.34),new THREE.MeshBasicMaterial({map:makeTextTexture([label],512,180),side:THREE.DoubleSide}));
  mesh.position.set(x,y,-5.49);mesh.userData.dynamic=true;
- return addComputerTarget(mesh,action,true);
+ return addComputerTarget(mesh,action,true,computerRig);
+}
+function makeKeyboardKey(label,x,z,action){
+ const cap=new THREE.Mesh(new THREE.BoxGeometry(.245,.085,.225),new THREE.MeshStandardMaterial({color:0x566260,metalness:.26,roughness:.52}));
+ cap.position.set(x,1.16,z);cap.castShadow=true;computerRig.add(cap);
+ const legend=new THREE.Mesh(new THREE.PlaneGeometry(.205,.175),new THREE.MeshBasicMaterial({map:makeTextTexture([label],256,144),side:THREE.DoubleSide}));
+ legend.rotation.x=-Math.PI/2;legend.position.set(x,1.205,z);addComputerTarget(legend,{type:'computerKey',key:action},false,computerRig);
 }
 function makeComputer(){
- // A physical industrial terminal: desk, monitor, room-code display and a controller-clickable key deck.
+ // Move the entire terminal into the south-east corner of the underground hall, facing the room.
+ computerRig=new THREE.Group();computerRig.position.set(4.0,0,2.0);computerRig.rotation.y=-Math.PI*.75;lobbyGroup.add(computerRig);
  const deskTop=new THREE.Mesh(new THREE.BoxGeometry(4.2,.18,1.72),new THREE.MeshStandardMaterial({color:0x30393a,metalness:.48,roughness:.58}));
- deskTop.position.set(0,1.02,-5.15);deskTop.castShadow=true;lobbyGroup.add(deskTop);
+ deskTop.position.set(0,1.02,-5.15);deskTop.castShadow=true;computerRig.add(deskTop);
  for(const x of [-1.65,1.65]){
   const leg=new THREE.Mesh(new THREE.BoxGeometry(.16,1.0,.16),new THREE.MeshStandardMaterial({color:0x252d2e,metalness:.62,roughness:.48}));
-  leg.position.set(x,.49,-5.15);lobbyGroup.add(leg);
+  leg.position.set(x,.49,-5.15);computerRig.add(leg);
  }
  const stem=new THREE.Mesh(new THREE.BoxGeometry(.24,.78,.24),new THREE.MeshStandardMaterial({color:0x65706e,metalness:.62,roughness:.38}));
- stem.position.set(0,1.53,-5.8);lobbyGroup.add(stem);
+ stem.position.set(0,1.53,-5.8);computerRig.add(stem);
  const frame=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.25,.24),new THREE.MeshStandardMaterial({color:0x151c1d,metalness:.55,roughness:.42}));
- frame.position.set(0,2.53,-5.8);frame.castShadow=true;lobbyGroup.add(frame);
- computerScreen=new THREE.Mesh(new THREE.PlaneGeometry(3.52,1.96),new THREE.MeshBasicMaterial({map:makeTextTexture(['PRIMAL CONTROL TERMINAL','ROOM CODE: LOADING','PLAY · SHOP · CAVES · ADMIN']),side:THREE.DoubleSide}));
- computerScreen.position.set(0,2.53,-5.665);lobbyGroup.add(computerScreen);
+ frame.position.set(0,2.53,-5.8);frame.castShadow=true;computerRig.add(frame);
+ computerScreen=new THREE.Mesh(new THREE.PlaneGeometry(3.52,1.96),new THREE.MeshBasicMaterial({map:makeTextTexture(['PRIMAL CONTROL TERMINAL','ROOM CODE: LOADING','GRIP MOUSE · TRIGGER TO CLICK']),side:THREE.DoubleSide}));
+ computerScreen.position.set(0,2.53,-5.665);computerRig.add(computerScreen);
  [['PLAY',-1.35,'play'],['SHOP',-.45,'shop'],['CAVES',.45,'caves'],['ADMIN',1.35,'admin']].forEach(([label,x,page])=>{
   const key=new THREE.Mesh(new THREE.BoxGeometry(.76,.11,.32),new THREE.MeshStandardMaterial({color:0x4c5857,metalness:.42,roughness:.48}));
-  key.position.set(x,3.1,-5.6);lobbyGroup.add(key);
+  key.position.set(x,3.1,-5.6);computerRig.add(key);
   const top=new THREE.Mesh(new THREE.PlaneGeometry(.68,.25),new THREE.MeshBasicMaterial({map:makeTextTexture([label],320,140),side:THREE.DoubleSide}));
-  top.position.set(x,3.16,-5.59);addComputerTarget(top,{type:'page',page});
+  top.position.set(x,3.16,-5.59);addComputerTarget(top,{type:'page',page},false,computerRig);
  });
- const keyboardKeys=[
-  ['PLAY',-1.43,-4.75,{type:'page',page:'play'}],['SHOP',-.48,-4.75,{type:'page',page:'shop'}],['CAVES',.48,-4.75,{type:'page',page:'caves'}],['ADMIN',1.43,-4.75,{type:'page',page:'admin'}],
-  ['MODE +',-1.43,-4.16,{type:'nextMode'}],['MAP +',-.48,-4.16,{type:'nextMap'}],['VOTE',.48,-4.16,{type:'vote'}],['BACK',1.43,-4.16,{type:'page',page:'play'}]
+ const rows=[
+  {z:-5.72,keys:['1','2','3','4','5','6','7','8','9','0'],start:-1.84,step:.255},
+  {z:-5.43,keys:['Q','W','E','R','T','Y','U','I','O','P'],start:-1.84,step:.255},
+  {z:-5.14,keys:['A','S','D','F','G','H','J','K','L'],start:-1.71,step:.255},
+  {z:-4.85,keys:['Z','X','C','V','B','N','M','BKSP','ENTER'],start:-1.71,step:.255}
  ];
- keyboardKeys.forEach(([label,x,z,action])=>{
-  const cap=new THREE.Mesh(new THREE.BoxGeometry(.82,.14,.42),new THREE.MeshStandardMaterial({color:0x566260,metalness:.28,roughness:.5}));
-  cap.position.set(x,1.19,z);cap.castShadow=true;lobbyGroup.add(cap);
-  const top=new THREE.Mesh(new THREE.PlaneGeometry(.72,.32),new THREE.MeshBasicMaterial({map:makeTextTexture([label],320,140),side:THREE.DoubleSide}));
-  top.rotation.x=-Math.PI/2;top.position.set(x,1.265,z);addComputerTarget(top,action);
- });
- updateComputerScreen();
+ for(const row of rows)row.keys.forEach((key,i)=>makeKeyboardKey(key,row.start+i*row.step,row.z,key));
+ const hotkeys=[['F1',-1.5,'F1'],['F2',-.95,'F2'],['F3',-.4,'F3'],['F4',.15,'F4'],['MODE',.7,'MODE'],['MAP',1.2,'MAP'],['VOTE',1.72,'VOTE']];
+ hotkeys.forEach(([label,x,key])=>makeKeyboardKey(label,x,-5.94,key));
+ computerMousePad=new THREE.Mesh(new THREE.BoxGeometry(1.12,.035,.84),new THREE.MeshStandardMaterial({color:0x101718,roughness:.9}));
+ computerMousePad.position.set(1.22,1.125,-4.98);computerRig.add(computerMousePad);
+ const padEdge=new THREE.Mesh(new THREE.BoxGeometry(1.17,.025,.89),new THREE.MeshStandardMaterial({color:0x758080,metalness:.25,roughness:.58}));
+ padEdge.position.set(1.22,1.105,-4.98);computerRig.add(padEdge);
+ computerMouse=new THREE.Group();computerRig.add(computerMouse);computerMouse.position.set(1.22,1.225,-4.98);
+ const shell=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),new THREE.MeshStandardMaterial({color:0x202728,metalness:.24,roughness:.45}));
+ shell.scale.set(.83,.34,1.2);shell.castShadow=true;computerMouse.add(shell);
+ const split=new THREE.Mesh(new THREE.BoxGeometry(.012,.012,.34),new THREE.MeshStandardMaterial({color:0x667170,metalness:.35,roughness:.45}));
+ split.position.set(0,.067,-.025);computerMouse.add(split);
+ const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.045,10),new THREE.MeshStandardMaterial({color:0xa8b1ae,metalness:.5,roughness:.32}));
+ wheel.rotation.z=Math.PI/2;wheel.position.set(0,.074,-.005);computerMouse.add(wheel);
+ const leftButton=new THREE.Mesh(new THREE.BoxGeometry(.105,.025,.2),new THREE.MeshStandardMaterial({color:0x333d3e,roughness:.5}));
+ leftButton.position.set(-.065,.07,-.105);computerMouse.add(leftButton);
+ const rightButton=leftButton.clone();rightButton.position.x=.065;computerMouse.add(rightButton);
+ computerCursor=new THREE.Mesh(new THREE.RingGeometry(.045,.065,14),new THREE.MeshBasicMaterial({color:0xf5ffe4,side:THREE.DoubleSide,depthTest:false}));
+ computerCursor.position.set(0,2.53,-5.445);computerRig.add(computerCursor);computerCursor.renderOrder=10;
+ updateComputerScreen();updateComputerMouseCursor();
 }
 function addLobbyDestinations(){
  for(const dest of PORTAL_DESTINATIONS){
@@ -648,14 +666,15 @@ function updateComputerScreen(){
  const balance='LC '+(profile.lucidCoins||0)+'  HC '+(profile.hollowCoins||0)+'  LD '+(profile.lucidDiamonds||0);
  let lines=['PRIMAL UNDERGROUND TERMINAL',balance,'ROOM CODE '+(room?.code||'SOLO')+' · '+(room?.players?.length||1)+'/12 PLAYERS'];
  if(computerPage==='play'){
-  lines.push('MODE: '+mode.toUpperCase(),'MAP: '+map,'Choose a mode and map, then submit your vote.');
-  makeComputerButton('NEXT MODE',-.92,2.45,1.0,{type:'nextMode'});
-  makeComputerButton('NEXT MAP',0,2.45,1.0,{type:'nextMap'});
-  makeComputerButton('SUBMIT VOTE',.92,2.45,1.0,{type:'vote'});
+  lines.push('MODE: '+mode.toUpperCase(),'MAP: '+map,'ROOM CODE: '+(room?.code||'SOLO'),'GRIP MOUSE · TRIGGER TO CLICK');
+  if(computerTypingBuffer)lines.push('KEYBOARD: '+computerTypingBuffer);
+  makeComputerButton('NEXT MODE',-1.05,2.0,1.0,{type:'nextMode'});
+  makeComputerButton('NEXT MAP',0,2.0,1.0,{type:'nextMap'});
+  makeComputerButton('SUBMIT VOTE',1.05,2.0,1.0,{type:'vote'});
  }else if(computerPage==='shop'){
   lines.push('COSMETICS · OWNED ITEMS EQUIP FREE','Tap a cosmetic to buy or equip it.');
   COSMETICS.forEach((item,i)=>{
-   const x=-1.05+(i%3)*1.05,y=2.3-Math.floor(i/3)*.52;
+   const x=-1.05+(i%3)*1.05,y=2.05-Math.floor(i/3)*.48;
    const owned=(profile.ownedCosmetics||['classic']).includes(item.id);
    makeComputerButton((owned?'EQUIP ':'BUY ')+item.name.toUpperCase()+' '+(owned?'':item.price),x,y,.98,{type:'cosmetic',id:item.id});
   });
@@ -664,7 +683,7 @@ function updateComputerScreen(){
  }else if(computerPage==='caves'){
   lines.push('CAVE SUPPLIES · BUY WITH YOUR COINS','Supplies are added to your cave backpack.');
   CAVE_SUPPLIES.forEach((item,i)=>{
-   const x=-1.05+(i%3)*1.05,y=2.3-Math.floor(i/3)*.52;
+   const x=-1.05+(i%3)*1.05,y=2.05-Math.floor(i/3)*.48;
    const count=profile.caveItems?.[item.id]||0;
    makeComputerButton(item.name.toUpperCase()+' '+item.price+' · OWN '+count,x,y,.98,{type:'caveItem',id:item.id});
   });
@@ -690,6 +709,93 @@ function updateComputerScreen(){
  computerScreen.material.map=makeTextTexture(lines);computerScreen.material.needsUpdate=true;old?.dispose();
 }
 
+function updateComputerMouseCursor(){
+ if(!computerRig||!computerMouse||!computerCursor)return;
+ const xMin=.66,xMax=1.78,zMin=-5.37,zMax=-4.59;
+ const u=THREE.MathUtils.clamp((computerMouse.position.x-xMin)/(xMax-xMin),0,1);
+ const v=THREE.MathUtils.clamp((computerMouse.position.z-zMin)/(zMax-zMin),0,1);
+ computerCursor.position.set(-1.58+u*3.16,3.32-v*1.58,-5.445);
+}
+function isInsideGroup(object,parent){
+ for(let node=object;node;node=node.parent)if(node===parent)return true;
+ return false;
+}
+function handleComputerKey(key){
+ if(key==='F1'){openComputerPage('play');return}
+ if(key==='F2'){openComputerPage('shop');return}
+ if(key==='F3'){openComputerPage('caves');return}
+ if(key==='F4'){openComputerPage('admin');return}
+ if(key==='MODE'){const idx=MODES.findIndex(x=>x[1]===mode);mode=MODES[(idx+1+MODES.length)%MODES.length][1];}
+ else if(key==='MAP'){const idx=MAPS.indexOf(map);map=MAPS[(idx+1+MAPS.length)%MAPS.length];}
+ else if(key==='VOTE'||key==='ENTER'){send('vote',{mode,map});}
+ else if(key==='BKSP'){computerTypingBuffer=computerTypingBuffer.slice(0,-1);}
+ else if(/^[A-Z0-9]$/.test(key)){computerTypingBuffer=(computerTypingBuffer+key).slice(-20);}
+ updateComputerScreen();
+}
+function executeComputerAction(action){
+ if(action.type==='page')openComputerPage(action.page);
+ else if(action.type==='nextMode'){const idx=MODES.findIndex(x=>x[1]===mode);mode=MODES[(idx+1+MODES.length)%MODES.length][1];updateComputerScreen();}
+ else if(action.type==='nextMap'){const idx=MAPS.indexOf(map);map=MAPS[(idx+1+MAPS.length)%MAPS.length];updateComputerScreen();}
+ else if(action.type==='setMode'){mode=action.mode;updateComputerScreen();status('Mode selected: '+mode.replaceAll('_',' ').toUpperCase());}
+ else if(action.type==='setMap'){map=action.map;updateComputerScreen();status('Map selected: '+map);}
+ else if(action.type==='vote'){send('vote',{mode,map});updateComputerScreen();}
+ else if(action.type==='hatchToggle')toggleHatch();
+ else if(action.type==='doorToggle')toggleIndustrialDoor(action.index);
+ else if(action.type==='cosmetic')purchaseCosmetic(action.id);
+ else if(action.type==='caveItem')purchaseCaveItem(action.id);
+ else if(action.type==='adminDigit')enterAdminDigit(action.digit);
+ else if(action.type==='adminBack'){
+  if(!adminState.pending&&!adminState.unlocked){if(adminState.keys[adminState.keyIndex].length)adminState.keys[adminState.keyIndex]=adminState.keys[adminState.keyIndex].slice(0,-1);else if(adminState.keyIndex>0){adminState.keyIndex--;adminState.keys[adminState.keyIndex]=adminState.keys[adminState.keyIndex].slice(0,-1)}updateComputerScreen()}
+ }else if(action.type==='adminReset')resetAdminEntry('All three keys cleared.');
+ else if(action.type==='adminLock'){send('adminLock');adminState.unlocked=false;resetAdminEntry('Admin session locked.')}
+ else if(action.type==='computerKey')handleComputerKey(action.key);
+}
+function handleBoardInput(){
+ const session=renderer.xr.getSession();if(!session||!lobbyReady)return;
+ hands.forEach((controller,i)=>{
+  const source=session.inputSources[i],buttons=source?.gamepad?.buttons||[];
+  const gripDown=!!buttons[1]?.pressed;
+  if(computerRig&&computerMouse&&gripDown&&!mouseGripWasDown[i]&&mouseHeldBy===-1){
+   computerRig.updateMatrixWorld(true);
+   const localHand=computerRig.worldToLocal(controllerWorldPosition(controller));
+   if(Math.hypot(localHand.x-computerMouse.position.x,localHand.z-computerMouse.position.z)<.62&&Math.abs(localHand.y-computerMouse.position.y)<.8)mouseHeldBy=i;
+  }
+  if(mouseHeldBy===i&&gripDown){
+   computerRig.updateMatrixWorld(true);
+   const localHand=computerRig.worldToLocal(controllerWorldPosition(controller));
+   computerMouse.position.x=THREE.MathUtils.clamp(localHand.x,.66,1.78);
+   computerMouse.position.y=1.225;
+   computerMouse.position.z=THREE.MathUtils.clamp(localHand.z,-5.37,-4.59);
+   updateComputerMouseCursor();
+  }
+  if(mouseHeldBy===i&&!gripDown)mouseHeldBy=-1;
+  mouseGripWasDown[i]=gripDown;
+  const down=!!buttons[0]?.pressed;
+  if(down&&!triggerWasDown[i]){
+   let hit=null;
+   if(mouseHeldBy===i&&computerRig&&computerCursor){
+    computerRig.updateMatrixWorld(true);
+    const origin=computerRig.localToWorld(new THREE.Vector3(computerCursor.position.x,computerCursor.position.y,-5.43));
+    const direction=new THREE.Vector3(0,0,-1).applyQuaternion(computerRig.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    raycaster.set(origin,direction);raycaster.far=3.5;
+    const screenTargets=computerTargets.filter(target=>isInsideGroup(target,computerRig));
+    hit=raycaster.intersectObjects(screenTargets,false)[0]?.object||null;
+   }else{
+    const origin=controller.getWorldPosition(new THREE.Vector3());
+    const direction=controller.getWorldDirection(new THREE.Vector3());
+    raycaster.set(origin,direction);raycaster.far=9;
+    hit=raycaster.intersectObjects(computerTargets,false)[0]?.object||null;
+   }
+   if(hit){
+    const action=hit.userData.action||{};
+    if(tutorialHudTimer>0&&tutorialHud){tutorialHud.visible=false;tutorialHudTimer=0}
+    executeComputerAction(action);
+    pulseController(i,.32,45);
+   }
+  }
+  triggerWasDown[i]=down;
+ });
+}
 function openComputerPage(page){
  computerPage=['play','shop','caves','admin'].includes(page)?page:'play';
  if(page==='admin'&&!adminState.unlocked){adminState.message='Three separate keys are required.';adminState.keys=['','',''];adminState.keyIndex=0;adminState.pending=false;}
@@ -1036,7 +1142,8 @@ function setStatusFromRoom(){if(room)status('VR connected · Room '+room.code+' 
 function connectRoom(){
  return new Promise((resolve,reject)=>{
   const scheme=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(scheme+'://'+location.host);
-  ws.onopen=()=>ws.send(JSON.stringify({type:$('code').value.trim()?'join':'create',code:$('code').value.trim().toUpperCase(),name:$('player').value,profile}));
+  let playerName='Player';try{playerName=localStorage.getItem('lucidPrimalPlayerName')||'Player'}catch{}
+  ws.onopen=()=>ws.send(JSON.stringify({type:'create',name:playerName,profile}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
    if(m.type==='error'){status(m.message);reject(new Error(m.message));return}
    if(m.type==='joined'){selfId=m.selfId;room=m.room;mode=room.mode||mode;map=room.map||map;if(m.profile){profile={...profile,...m.profile};saveProfile();renderRoster()}status('Room '+room.code+' ready · '+room.players.length+'/12');resolve();return}
@@ -1370,6 +1477,7 @@ async function startVR(){
   let completedTutorial=false;try{completedTutorial=localStorage.getItem('lucidPrimalTutorialComplete')==='1'}catch{}
   tutorialActive=!completedTutorial;tutorialStep=0;tutorialTime=0;tutorialStageTime=0;tutorialSawWallPush=false;
   mansionSequenceActive=false;mansionSequenceTime=0;lobbyReady=completedTutorial;adminState.keys=['','',''];adminState.keyIndex=0;adminState.unlocked=false;adminState.pending=false;adminState.message='';
+  mouseHeldBy=-1;mouseGripWasDown[0]=false;mouseGripWasDown[1]=false;computerTypingBuffer='';
   makeArena();cacheMovementSurfaces();
   localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});
   scene.add(localAvatar);syncRoomAvatars();setupControllers();
@@ -1393,7 +1501,7 @@ async function startVR(){
   try{if(ws&&ws.readyState===WebSocket.OPEN)ws.close()}catch{}
   try{if(renderer){renderer.setAnimationLoop(null);renderer.dispose()}}catch{}
   renderer=null;scene=null;camera=null;rig=null;world=null;localAvatar=null;
-  hands.length=0;computerTargets.length=0;computerDynamicTargets.length=0;boardTargets.length=0;
+  hands.length=0;computerTargets.length=0;computerDynamicTargets.length=0;boardTargets.length=0;computerRig=null;computerMouse=null;computerCursor=null;mouseHeldBy=-1;
   handInitialized=false;combatHandInitialized=false;tutorialHud=null;lobbyGroup=null;mansionLights=[];mansionSequenceActive=false;lobbyReady=false;
  }
 }
