@@ -482,13 +482,7 @@ function connectRoom(){
  });
 }
 function send(type,data={}){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type,...data}))}
-function updateBoard(){
- const me=getLocalPlayerState();
- const role=me?.role==='monster'?'MONSTER':me?.role==='survivor'?'SURVIVOR':'BABOON';
- const lines=['LUCID: PRIMAL','ROOM '+(room?.code||'OFFLINE'),'MODE: '+mode.toUpperCase(),'ROLE: '+role+' · HP: '+(me?.health??100),'Monster: swing your hands to punch','Grip near an arm/head, pull to detach','Survivor: grip your dropped arm and bring it to your shoulder','Adjust effects intensity in the launcher before joining'];
- const board=scene?.children.find(o=>o.material?.map);
- if(board){board.material.map.dispose();board.material.map=makeTextTexture(lines);board.material.needsUpdate=true}
-}
+function updateBoard(){updateComputerScreen();}
 function setupControllers(){
  for(let i=0;i<2;i++){
   const c=renderer.xr.getController(i);c.userData.index=i;rig.add(c);
@@ -506,12 +500,20 @@ function handleBoardInput(){
   if(down&&!triggerWasDown[i]){
    const origin=controller.getWorldPosition(new THREE.Vector3());
    const direction=controller.getWorldDirection(new THREE.Vector3());
-   raycaster.set(origin,direction);raycaster.far=7;
-   const hit=raycaster.intersectObjects(boardTargets,false)[0]?.object;
+   raycaster.set(origin,direction);raycaster.far=9;
+   const hit=raycaster.intersectObjects(computerTargets,false)[0]?.object;
    if(hit){
-    if(hit.userData.kind==='mode')mode=hit.userData.value;
-    if(hit.userData.kind==='map')map=hit.userData.value;
-    send('vote',{mode,map});updateBoard();
+    const action=hit.userData.action||{};
+    if(action.type==='page')openComputerPage(action.page);
+    else if(action.type==='nextMode'){
+     const idx=MODES.findIndex(x=>x[1]===mode);mode=MODES[(idx+1+MODES.length)%MODES.length][1];updateComputerScreen();
+    }else if(action.type==='nextMap'){
+     const idx=MAPS.indexOf(map);map=MAPS[(idx+1+MAPS.length)%MAPS.length];updateComputerScreen();
+    }else if(action.type==='vote'){
+     send('vote',{mode,map});status('Vote submitted: '+mode+' · '+map);updateComputerScreen();
+    }else if(action.type==='cosmetic')purchaseCosmetic(action.id);
+    else if(action.type==='caveItem')purchaseCaveItem(action.id);
+    pulseController(i,.32,45);
    }
   }
   triggerWasDown[i]=down;
