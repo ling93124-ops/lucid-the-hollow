@@ -481,9 +481,9 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
  const info=monsterIndex>=0?MONSTERS[monsterIndex]:null;
  if(info)color=info[4];
  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,roughness:.92});
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.7,7,12),mat);body.position.y=.94;body.castShadow=true;g.add(body);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.7,7,12),mat);body.position.y=.80;body.castShadow=true;g.add(body);
  const belly=new THREE.Mesh(new THREE.SphereGeometry(.24,14,10),new THREE.MeshStandardMaterial({color:new THREE.Color(color).multiplyScalar(.82),roughness:1}));
- belly.position.set(0,.82,-.18);belly.scale.set(1,.9,.42);g.add(belly);
+ belly.position.set(0,.70,-.18);belly.scale.set(1,.9,.42);g.add(belly);
  const headGroup=new THREE.Group();headGroup.name='head';headGroup.position.set(0,1.55,-.03);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.29,18,14),mat);head.castShadow=true;headGroup.add(head);
  const muzzleMat=new THREE.MeshStandardMaterial({color:0x684a41,roughness:1});
@@ -558,8 +558,8 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
    const hornGeo=new THREE.ConeGeometry(.12,.34,7);
    for(const side of [-1,1]){const horn=new THREE.Mesh(hornGeo,mat);horn.position.set(side*.18,.28,.01);headGroup.add(horn)}
   }
-  if([5,8,13,18].includes(monsterIndex)){const ring=new THREE.Mesh(new THREE.TorusGeometry(.36,.055,7,18),accent);ring.position.y=1.57;g.add(ring)}
-  if([10,11,14,19].includes(monsterIndex)){const aura=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshBasicMaterial({color:info[4],transparent:true,opacity:.13,wireframe:true}));aura.position.y=1.08;g.add(aura)}
+  if([5,8,13,18].includes(monsterIndex)){const ring=new THREE.Mesh(new THREE.TorusGeometry(.36,.055,7,18),accent);ring.userData.hideInFirstPerson=true;ring.position.y=1.57;g.add(ring)}
+  if([10,11,14,19].includes(monsterIndex)){const aura=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshBasicMaterial({color:info[4],transparent:true,opacity:.13,wireframe:true}));aura.userData.hideInFirstPerson=true;aura.position.y=1.08;g.add(aura)}
  }
  g.userData.armGroups=arms;
  g.userData.parts={head:headGroup,leftArm:arms.leftArm,rightArm:arms.rightArm};
@@ -572,6 +572,7 @@ function makePlayerAvatar(){
  const chest=new THREE.Mesh(new THREE.SphereGeometry(.205,14,10),new THREE.MeshStandardMaterial({color:0xd9c19a,roughness:1}));
  chest.position.set(0,1.02,-.235);chest.scale.set(1,.95,.42);g.add(chest);
  const collar=new THREE.Mesh(new THREE.TorusGeometry(.235,.055,8,20),new THREE.MeshStandardMaterial({color:0x3eaaa0,roughness:.8}));
+ collar.name='avatarNeckCollar';collar.userData.hideInFirstPerson=true;
  collar.position.set(0,1.32,-.02);collar.rotation.x=Math.PI/2;g.add(collar);
  const wristMat=new THREE.MeshStandardMaterial({color:0x3eaaa0,roughness:.8});
  for(const side of [-1,1]){
@@ -588,8 +589,8 @@ function applyAvatarCosmetic(avatar,id='classic'){
  if(id==='leaf_crown'){
   for(let i=0;i<7;i++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.075,.25,5),new THREE.MeshStandardMaterial({color:i%2?0x4f8e3d:0x77ae45,roughness:1}));leaf.position.set(Math.sin(i/7*Math.PI*2)*.22,.31,Math.cos(i/7*Math.PI*2)*.16);leaf.rotation.z=Math.sin(i/7*Math.PI*2)*.5;face.add(leaf)}
  }else if(id==='bone_necklace'){
-  const necklace=new THREE.Mesh(new THREE.TorusGeometry(.29,.045,7,20),new THREE.MeshStandardMaterial({color:0xe5d9bb,roughness:1}));necklace.position.y=1.28;necklace.rotation.x=Math.PI/2;avatar.add(necklace);
-  for(let i=0;i<5;i++){const tooth=new THREE.Mesh(new THREE.ConeGeometry(.045,.15,5),new THREE.MeshStandardMaterial({color:0xe5d9bb}));const a=i/5*Math.PI*2;tooth.position.set(Math.cos(a)*.29,1.20,Math.sin(a)*.25);avatar.add(tooth)}
+  const necklace=new THREE.Mesh(new THREE.TorusGeometry(.29,.045,7,20),new THREE.MeshStandardMaterial({color:0xe5d9bb,roughness:1}));necklace.name='avatarBoneNecklace';necklace.userData.hideInFirstPerson=true;necklace.position.y=1.28;necklace.rotation.x=Math.PI/2;avatar.add(necklace);
+  for(let i=0;i<5;i++){const tooth=new THREE.Mesh(new THREE.ConeGeometry(.045,.15,5),new THREE.MeshStandardMaterial({color:0xe5d9bb}));tooth.userData.hideInFirstPerson=true;const a=i/5*Math.PI*2;tooth.position.set(Math.cos(a)*.29,1.20,Math.sin(a)*.25);avatar.add(tooth)}
  }else if(id==='crystal_pack'){
   const pack=new THREE.Mesh(new THREE.BoxGeometry(.48,.58,.22),new THREE.MeshStandardMaterial({color:0x547bba,metalness:.3,roughness:.5}));pack.position.set(0,1.02,.32);avatar.add(pack);
   for(let i=0;i<3;i++){const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.13),new THREE.MeshStandardMaterial({color:0x9bdcff,metalness:.4,roughness:.2}));crystal.position.set((i-1)*.14,1.15,.45);avatar.add(crystal)}
@@ -597,7 +598,7 @@ function applyAvatarCosmetic(avatar,id='classic'){
   const mask=new THREE.Mesh(new THREE.SphereGeometry(.22,12,8),new THREE.MeshStandardMaterial({color:0x8c3328,roughness:.6,metalness:.2}));mask.position.set(0,-.04,-.23);mask.scale.set(1,.5,.5);face.add(mask);
   for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xff8a32}));eye.position.set(side*.105,.06,-.34);face.add(eye)}
  }else if(id==='ghost_aura'){
-  const aura=new THREE.Mesh(new THREE.SphereGeometry(.62,14,12),new THREE.MeshBasicMaterial({color:0x9bd8ff,transparent:true,opacity:.15,wireframe:true}));aura.position.y=1.05;avatar.add(aura);
+  const aura=new THREE.Mesh(new THREE.SphereGeometry(.62,14,12),new THREE.MeshBasicMaterial({color:0x9bd8ff,transparent:true,opacity:.15,wireframe:true}));aura.userData.hideInFirstPerson=true;aura.position.y=1.05;avatar.add(aura);
  }else if(id==='royal_crown'){
   const band=new THREE.Mesh(new THREE.TorusGeometry(.28,.055,8,24),metal);band.position.y=.25;face.add(band);
   for(let i=0;i<5;i++){const spike=new THREE.Mesh(new THREE.ConeGeometry(.055,.21,5),metal);const a=i/5*Math.PI*2;spike.position.set(Math.sin(a)*.24,.39,Math.cos(a)*.2);face.add(spike)}
@@ -638,6 +639,7 @@ function addImpactSocket(g,name){
  if(!g.userData.stumps)g.userData.stumps={};
  if(g.userData.stumps[name])return;
  const stump=new THREE.Mesh(new THREE.SphereGeometry(name==='head'?.12:.105,9,7),new THREE.MeshStandardMaterial({color:0x541019,roughness:1}));
+ if(g.userData.firstPerson&&name==='head')stump.visible=false;
  stump.position.copy(name==='head'?new THREE.Vector3(0,1.37,-.01):name==='leftArm'?new THREE.Vector3(-.49,.88,-.02):new THREE.Vector3(.49,.88,-.02));
  stump.scale.set(name==='head'?.9:1,.72,.72);g.add(stump);g.userData.stumps[name]=stump;
 }
@@ -660,6 +662,8 @@ function detachAvatarPart(g,name,ownerId){
  const position=part.getWorldPosition(new THREE.Vector3()),quaternion=part.getWorldQuaternion(new THREE.Quaternion());
  const clone=part.clone(true);part.parent.remove(part);
  clone.position.copy(position);clone.quaternion.copy(quaternion);clone.scale.setScalar(1);
+ // The owner never sees their own detached head in first person; other players still see it.
+ if(ownerId===selfId&&name==='head')clone.visible=false;
  scene.add(clone);looseParts.push({object:clone,ownerId,partName:name,velocity:new THREE.Vector3((Math.random()-.5)*2,2+Math.random()*1.5,(Math.random()-.5)*2),life:16});
  g.userData.detached[name]=true;addImpactSocket(g,name);spawnBloodBurst(g,name);
 }
@@ -698,8 +702,13 @@ function makeRemote(p){
 function getLocalPlayerState(){return room?.players?.find(p=>p.id===selfId)||null}
 function setFirstPersonAvatarView(avatar){
  if(!avatar)return;
+ // Never render the local head/face, face cosmetics, neck pieces or head stump in first person.
+ const head=avatar.userData.parts?.head||avatar.userData.faceGroup;
+ if(head)head.visible=false;
  if(avatar.userData.faceGroup)avatar.userData.faceGroup.visible=false;
  if(avatar.userData.tail)avatar.userData.tail.visible=false;
+ if(avatar.userData.stumps?.head)avatar.userData.stumps.head.visible=false;
+ avatar.traverse(object=>{if(object.userData?.hideInFirstPerson)object.visible=false});
  avatar.userData.firstPerson=true;
 }
 function updateAvatarArms(avatar,worldHands,smoothing=1){
@@ -1035,6 +1044,7 @@ function startRenderLoop(){
    send('move',{x:p.x,y:p.y,z:p.z,yaw:Math.atan2(-forward.x,-forward.z),hands:networkHands});
   }
   if(localAvatar&&renderer.xr.isPresenting){
+   setFirstPersonAvatarView(localAvatar);
    const head=camera.getWorldPosition(new THREE.Vector3());
    localAvatar.position.set(head.x,Math.max(0,head.y-1.55),head.z);
    const forward=camera.getWorldDirection(new THREE.Vector3());
