@@ -139,7 +139,28 @@ wss.on("connection", ws => {
     }
     const room = player.room;
     if (!room || !room.players.has(player.id)) return;
-    if (msg.type === "vote") {
+    if (msg.type === "switchRoom") {
+      const code = String(msg.code || "").toUpperCase();
+      const destination = rooms.get(code);
+      if (!destination) return send(ws, "error", { message: "Room not found. Check the code." });
+      if (destination === room) return send(ws, "room", { room: snapshot(room) });
+      if (destination.players.size >= MAX_PLAYERS) return send(ws, "error", { message: "This room is full (12 players max)." });
+      const previousRoom = room;
+      previousRoom.players.delete(player.id);
+      if (previousRoom.hostId === player.id) previousRoom.hostId = [...previousRoom.players.keys()][0] || null;
+      if (previousRoom.monsterId === player.id) previousRoom.monsterId = null;
+      if (previousRoom.players.size === 0) rooms.delete(previousRoom.code);
+      player.room = destination;
+      player.vote = { mode: destination.mode, map: destination.map };
+      destination.players.set(player.id, player);
+      if (!destination.hostId) destination.hostId = player.id;
+      assignRoles(previousRoom);
+      assignRoles(destination);
+      send(ws, "joined", { selfId: player.id, host: destination.hostId === player.id, profile: player.profile, room: snapshot(destination) });
+      if (previousRoom.players.size) broadcast(previousRoom, "room", { room: snapshot(previousRoom) });
+      broadcast(destination, "room", { room: snapshot(destination) });
+      return;
+    } else if (msg.type === "vote") {
       const mode = MODES.has(msg.mode) ? msg.mode : player.vote.mode;
       const map = MAPS.has(msg.map) ? msg.map : player.vote.map;
       player.vote = { mode, map };
