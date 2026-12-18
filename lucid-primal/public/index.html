@@ -33,7 +33,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.m
 
 const $=id=>document.getElementById(id), status=t=>{const el=$('status');if(el)el.textContent=t;};
 const profileKey='lucidPrimalProfile';
-const defaults={level:1,xp:0,lucidCoins:250,hollowCoins:250,lucidDiamonds:0,selectedMonster:0,ownedMonsters:[0]};
+const defaults={level:1,xp:0,lucidCoins:250,hollowCoins:250,lucidDiamonds:0,selectedMonster:0,ownedMonsters:[0],ownedCosmetics:['classic'],equippedCosmetic:'classic',caveItems:{}};
 let profile={...defaults};
 try{profile={...defaults,...JSON.parse(localStorage.getItem(profileKey)||'{}')}}catch{}
 let renderer,scene,camera,rig,world,ws,room,selfId,localAvatar;
@@ -72,8 +72,10 @@ function awardPlayXP(dt){
 renderRoster();
 const goreSelect=$('goreIntensity');
 if(goreSelect){goreSelect.value=goreIntensity;goreSelect.addEventListener('change',()=>{goreIntensity=goreSelect.value;goreConfig=GORE_CONFIG[goreIntensity]||GORE_CONFIG.high;try{localStorage.setItem('lucidPrimalGore',goreIntensity)}catch{}})}
-const colliders=[],movementSurfaces=[],remotePlayers=new Map(),hands=[],boardTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
-const HAND_CONTACT_RADIUS=.34,contactBox=new THREE.Box3(),contactPoint=new THREE.Vector3(),contactDelta=new THREE.Vector3();
+const colliders=[],movementSurfaces=[],remotePlayers=new Map(),hands=[],boardTargets=[],computerTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
+const HAND_CONTACT_RADIUS=.92,contactBox=new THREE.Box3(),contactPoint=new THREE.Vector3(),contactDelta=new THREE.Vector3();
+let computerPage='play',computerScreen=null;
+const PORTAL_DESTINATIONS=[{title:'THE SHOP',page:'shop',x:-14,z:-12,color:0xc8ff75},{title:'THE CAVES',page:'caves',x:14,z:-12,color:0x83baff},{title:'PLAY',page:'play',x:0,z:16,color:0xd9a6ff}];
 const handCombatLast=[new THREE.Vector3(),new THREE.Vector3()],gripWasDown=[false,false],grabStarts=[null,null],lastPunchAt=[0,0];
 let combatHandInitialized=false;
 let velocity=new THREE.Vector3(),grounded=true,handInitialized=false,moveAccumulator=0;
@@ -81,6 +83,21 @@ const clock=new THREE.Clock();
 const tempMatrix=new THREE.Matrix4(),raycaster=new THREE.Raycaster();
 const MODES=[['Sandbox','sandbox'],['Hide & Seek','hide_seek'],['Hunt','hunt'],['Bounty','bounty'],['Lights Out','lights_out'],['UFC','ufc'],['WWE','wwe'],['Cave','cave']];
 const MAPS=['Overgrown Jungle','Crystal Caverns','The Facility','Frostbite Ridge','Abandoned Park'];
+const COSMETICS=[
+ {id:'leaf_crown',name:'Leaf Crown',currency:'lucidCoins',price:120},
+ {id:'bone_necklace',name:'Bone Necklace',currency:'lucidCoins',price:180},
+ {id:'crystal_pack',name:'Crystal Backpack',currency:'hollowCoins',price:160},
+ {id:'ember_mask',name:'Ember Mask',currency:'lucidCoins',price:220},
+ {id:'ghost_aura',name:'Ghost Aura',currency:'hollowCoins',price:140},
+ {id:'royal_crown',name:'Royal Crown',currency:'lucidDiamonds',price:2}
+];
+const CAVE_SUPPLIES=[
+ {id:'glowsticks',name:'Glowsticks',currency:'hollowCoins',price:25},
+ {id:'flare',name:'Signal Flare',currency:'hollowCoins',price:40},
+ {id:'rope',name:'Climbing Rope',currency:'lucidCoins',price:75},
+ {id:'pickaxe',name:'Mining Pickaxe',currency:'lucidCoins',price:120},
+ {id:'lantern',name:'Cave Lantern',currency:'hollowCoins',price:80}
+];
 function makeTextTexture(lines,width=1024,height=512){
  const c=document.createElement('canvas');c.width=width;c.height=height;const x=c.getContext('2d');
  x.fillStyle='#101a13';x.fillRect(0,0,width,height);x.strokeStyle='#c8ff75';x.lineWidth=12;x.strokeRect(8,8,width-16,height-16);
