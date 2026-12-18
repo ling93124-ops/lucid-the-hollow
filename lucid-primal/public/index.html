@@ -75,8 +75,13 @@ if(goreSelect){goreSelect.value=goreIntensity;goreSelect.addEventListener('chang
 const colliders=[],movementSurfaces=[],remotePlayers=new Map(),hands=[],boardTargets=[],computerTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
 const HAND_CONTACT_RADIUS=1.08,contactBox=new THREE.Box3(),contactPoint=new THREE.Vector3(),contactDelta=new THREE.Vector3();
 const handLocalScratch=[new THREE.Vector3(),new THREE.Vector3()];
-let computerPage='play',computerScreen=null;
-const PORTAL_DESTINATIONS=[{title:'THE SHOP',page:'shop',x:-14,z:-12,color:0xc8ff75},{title:'THE CAVES',page:'caves',x:14,z:-12,color:0x83baff},{title:'PLAY',page:'play',x:0,z:16,color:0xd9a6ff}];
+let computerPage='play',computerScreen=null,lobbyGroup=null;
+const PORTAL_DESTINATIONS=[{title:'THE SHOP',page:'shop',x:-9,z:-12,color:0xc8ff75},{title:'THE CAVES',page:'caves',x:9,z:-12,color:0x83baff},{title:'PLAY',page:'play',x:0,z:-16,color:0xd9a6ff}];
+let mansionLights=[],mansionAmbientLight=null,mansionMoonLight=null;
+let tutorialActive=false,tutorialStep=0,tutorialTime=0,tutorialStageTime=0,tutorialStartPosition=new THREE.Vector3();
+let tutorialHud=null,tutorialHudTimer=0,tutorialSawWallPush=false;
+let mansionSequenceActive=false,mansionSequenceTime=0,lobbyReady=false;
+const adminState={keys:['','',''],keyIndex:0,unlocked:false,pending:false,message:''};
 const handCombatLast=[new THREE.Vector3(),new THREE.Vector3()],gripWasDown=[false,false],grabStarts=[null,null],lastPunchAt=[0,0];
 let combatHandInitialized=false;
 let velocity=new THREE.Vector3(),grounded=true,handInitialized=false,moveAccumulator=0;
@@ -149,33 +154,195 @@ function addHorrorDecals(){
  const red=new THREE.PointLight(0x8c0711,3,11);red.position.set(-15,3,-14);scene.add(red);
  const red2=new THREE.PointLight(0x7d0710,2.4,9);red2.position.set(15,2,14);scene.add(red2);
 }
+function addForestTree(x,z,scale=1){
+ const trunkMat=new THREE.MeshStandardMaterial({color:0x231e19,roughness:1});
+ const leafMat=new THREE.MeshStandardMaterial({color:0x101d18,roughness:1});
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28*scale,.52*scale,7.5*scale,8),trunkMat);
+ trunk.position.set(x,3.75*scale,z);trunk.rotation.z=(x<0?-.08:.08);trunk.castShadow=true;scene.add(trunk);colliders.push(trunk);
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.15*scale,1),leafMat);
+ crown.position.set(x,7.4*scale,z);crown.scale.set(1.25,1.0,1.0);crown.castShadow=false;scene.add(crown);
+ for(let branch=0;branch<3;branch++){
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.07*scale,.15*scale,2.6*scale,6),trunkMat);
+  b.position.set(x+(branch-1)*.8*scale,4.1*scale,z-.2*scale);b.rotation.z=(branch-1)*.62;b.rotation.x=.25;scene.add(b);
+ }
+}
+function addForestLantern(x,z){
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.08,2.05,7),new THREE.MeshStandardMaterial({color:0x33281c,roughness:.9}));
+ pole.position.set(x,1.02,z);pole.castShadow=true;scene.add(pole);
+ const cage=new THREE.Mesh(new THREE.BoxGeometry(.23,.36,.23),new THREE.MeshStandardMaterial({color:0x3e3021,metalness:.35,roughness:.5}));
+ cage.position.set(x,2.16,z);scene.add(cage);
+ const glow=new THREE.Mesh(new THREE.SphereGeometry(.11,9,7),new THREE.MeshBasicMaterial({color:0xffbd62}));
+ glow.position.set(x,2.16,z);scene.add(glow);
+ const light=new THREE.PointLight(0xffa64f,1.1,7,2);light.position.set(x,2.25,z);scene.add(light);
+ mansionLights.push(light);
+}
+function mansionBlock(x,y,z,w,h,d,color,collide=true,roughness=.95){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness}));
+ mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+ if(collide)colliders.push(mesh);
+ return mesh;
+}
+function makeMansionEnvironment(){
+ const stone=0x34383a,stoneDark=0x22292a,wood=0x302318,woodLight=0x4b3321;
+ // Wide stone foundation, walkable courtyard and a tall, timber-framed mansion shell.
+ mansionBlock(0,-.13,-7,29,.28,23,stoneDark,true);
+ mansionBlock(-14,2.35,-7,.9,4.7,22,stone,true);
+ mansionBlock(14,2.35,-7,.9,4.7,22,stone,true);
+ mansionBlock(0,2.35,-18,28.8,4.7,.9,stone,true);
+ mansionBlock(-9,2.35,3.1,10,4.7,.9,stone,true);
+ mansionBlock(9,2.35,3.1,10,4.7,.9,stone,true);
+ mansionBlock(0,4.75,3.1,8.2,.65,1.1,stoneDark,true);
+ // Heavy roof and exposed timber supports create a recognisable stone-and-wood silhouette.
+ mansionBlock(0,5.25,-7,29,1.0,23,0x211d1a,false);
+ for(const x of [-12.8,-9,-5,0,5,9,12.8]){
+  mansionBlock(x,2.4,-7,.23,4.5,.28,woodLight,true);
+  mansionBlock(x,4.65,-7,.28,.22,20,woodLight,false);
+ }
+ for(const z of [-3,-8,-13]){
+  mansionBlock(-13.45,2.3,z,.25,4.3,.28,wood,true);
+  mansionBlock(13.45,2.3,z,.25,4.3,.28,wood,true);
+ }
+ // Two monumental, already-open wooden doors at the mansion entrance.
+ const leftDoor=new THREE.Group();leftDoor.position.set(-4,0,2.78);
+ const leftLeaf=new THREE.Mesh(new THREE.BoxGeometry(3.9,4.0,.32),new THREE.MeshStandardMaterial({color:wood,roughness:1}));
+ leftLeaf.position.set(1.85,2,0);leftDoor.add(leftLeaf);leftDoor.rotation.y=-.72;scene.add(leftDoor);
+ const rightDoor=new THREE.Group();rightDoor.position.set(4,0,2.78);
+ const rightLeaf=new THREE.Mesh(new THREE.BoxGeometry(3.9,4.0,.32),new THREE.MeshStandardMaterial({color:wood,roughness:1}));
+ rightLeaf.position.set(-1.85,2,0);rightDoor.add(rightLeaf);rightDoor.rotation.y=.72;scene.add(rightDoor);
+ // Arched-looking stone pillars and dim windows.
+ for(const x of [-12,12]){
+  for(const z of [-2,-8,-14]){
+   const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.42,.52,4.7,8),new THREE.MeshStandardMaterial({color:stone,roughness:1}));
+   pillar.position.set(x,2.35,z);pillar.castShadow=true;scene.add(pillar);colliders.push(pillar);
+  }
+  for(const z of [-5,-11,-16]){
+   const window=new THREE.Mesh(new THREE.PlaneGeometry(1.7,2.0),new THREE.MeshBasicMaterial({color:0x8e7041,transparent:true,opacity:.22,side:THREE.DoubleSide}));
+   window.position.set(x<0?-13.51:13.51,2.5,z);window.rotation.y=x<0?Math.PI/2:-Math.PI/2;scene.add(window);
+  }
+ }
+ // Forest approach: narrow stone path, tall silhouettes and glowing lanterns.
+ for(let i=0;i<8;i++){
+  const z=14-i*1.6;
+  const slab=mansionBlock(Math.sin(i*.7)*.28,.035,z,2.9,.12,1.05,0x353b36,false);
+  slab.rotation.y=(i%2?.08:-.06);
+ }
+ const treeSpots=[
+  [-9,15,1.15],[9,15,1.2],[-12,11,1.35],[12,10,1.25],
+  [-8,7,1.0],[8,7,1.1],[-13,3,1.2],[13,3,1.25],
+  [-17,-1,1.4],[17,-2,1.35],[-17,-10,1.3],[17,-11,1.25],
+  [-17,-18,1.05],[17,-18,1.1],[-7,19,.8],[7,19,.8]
+ ];
+ treeSpots.forEach(([x,z,s])=>addForestTree(x,z,s));
+ for(const z of [14,10,6,2]){addForestLantern(-2.5,z);addForestLantern(2.5,z)}
+ // Clusters of glowing mushrooms guide the path without turning it into a bright theme park.
+ for(const [x,z] of [[-5,12],[5,9],[-6,5],[6,2],[-10,1],[10,1]]){
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,.36,7),new THREE.MeshStandardMaterial({color:0xaaa18a,roughness:1}));
+  stem.position.set(x,.18,z);scene.add(stem);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),new THREE.MeshStandardMaterial({color:0x4b7150,emissive:0x102815,roughness:.7}));
+  cap.position.set(x,.42,z);cap.scale.y=.48;scene.add(cap);
+  const glow=new THREE.PointLight(0x74a96b,.36,3);glow.position.set(x,.58,z);scene.add(glow);
+ }
+ // Mansion lamps are the lights used by the scripted flicker/off/on entrance.
+ mansionLights=[];
+ for(const [x,z] of [[-8,-4],[8,-4],[-8,-10],[8,-10],[0,-15],[0,-3]]){
+  const fixture=new THREE.Mesh(new THREE.BoxGeometry(.65,.18,.65),new THREE.MeshStandardMaterial({color:0x171816,roughness:1}));
+  fixture.position.set(x,4.5,z);scene.add(fixture);
+  const lamp=new THREE.PointLight(0xffbc75,2.1,12,2);lamp.position.set(x,4.05,z);scene.add(lamp);
+  lamp.userData.baseIntensity=2.1;mansionLights.push(lamp);
+ }
+ for(const x of [-5,5]){
+  const torch=new THREE.PointLight(0xff8c43,1.15,8,2);torch.position.set(x,2.1,0);scene.add(torch);
+  torch.userData.baseIntensity=1.15;mansionLights.push(torch);
+ }
+}
+function setTutorialMessage(lines){
+ if(!camera)return;
+ if(!tutorialHud){
+  tutorialHud=new THREE.Mesh(new THREE.PlaneGeometry(1.72,.92),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+  tutorialHud.position.set(0,-.58,-2.45);camera.add(tutorialHud);
+ }
+ const old=tutorialHud.material.map;
+ tutorialHud.material.map=makeTextTexture(lines,768,512);tutorialHud.material.needsUpdate=true;old?.dispose();tutorialHud.visible=true;
+}
+function setTutorialStep(step){
+ tutorialStep=step;tutorialStageTime=0;
+ const messages=[
+  ['PRIMAL TRAINING','MOVE','Swing your arms and push','against the floor to move.'],
+  ['PRIMAL TRAINING','JUMP','Plant both hands on the ground','and push down to launch upward.'],
+  ['PRIMAL TRAINING','CLIMB','Place a hand on a wall or tree,','then pull away to push yourself.'],
+  ['FOLLOW THE LANTERNS','THE MANSION','Walk along the forest path','and enter the stone mansion.']
+ ];
+ setTutorialMessage(messages[Math.max(0,Math.min(3,step))]);
+}
+function beginMansionEntry(){
+ if(mansionSequenceActive||lobbyReady)return;
+ mansionSequenceActive=true;mansionSequenceTime=0;
+ if(tutorialHud)setTutorialMessage(['THE OLD MANSION','The lights begin to flicker...','Keep walking.']);
+}
+function updateMansionSequence(dt){
+ if(!mansionSequenceActive)return;
+ mansionSequenceTime+=dt;
+ const t=mansionSequenceTime;
+ if(t<1.55){
+  const flicker=(Math.floor(t*18)%4===0)?.08:(Math.random()>.13?1:.18);
+  mansionAmbientLight.intensity=.7*flicker;
+  mansionMoonLight.intensity=.62*flicker;
+  mansionLights.forEach(light=>light.intensity=light.userData.baseIntensity*flicker);
+ }else if(t<2.25){
+  mansionAmbientLight.intensity=.025;mansionMoonLight.intensity=.015;
+  mansionLights.forEach(light=>light.intensity=0);
+ }else if(t<3.25){
+  const blend=THREE.MathUtils.clamp((t-2.25)/.8,0,1);
+  mansionAmbientLight.intensity=THREE.MathUtils.lerp(.025,.7,blend);
+  mansionMoonLight.intensity=THREE.MathUtils.lerp(.015,.62,blend);
+  mansionLights.forEach(light=>light.intensity=light.userData.baseIntensity*blend);
+ }else{
+  mansionAmbientLight.intensity=.7;mansionMoonLight.intensity=.62;
+  mansionLights.forEach(light=>light.intensity=light.userData.baseIntensity);
+  mansionSequenceActive=false;lobbyReady=true;tutorialActive=false;
+  if(lobbyGroup)lobbyGroup.visible=true;
+  try{localStorage.setItem('lucidPrimalTutorialComplete','1')}catch{}
+  updateComputerScreen();
+  setTutorialMessage(['WELCOME TO THE MANSION HUB','PLAY · SHOP · CAVES · ADMIN','Point at a computer button','and press the trigger to select.']);
+  tutorialHudTimer=9;
+ }
+}
+function updateTutorial(dt){
+ if(tutorialActive){
+  tutorialTime+=dt;tutorialStageTime+=dt;
+  const planar=Math.hypot(rig.position.x-tutorialStartPosition.x,rig.position.z-tutorialStartPosition.z);
+  if(tutorialStep===0&&planar>1.3)setTutorialStep(1);
+  else if(tutorialStep===1&&(rig.position.y>.38||tutorialStageTime>28))setTutorialStep(2);
+  else if(tutorialStep===2&&(tutorialSawWallPush||tutorialStageTime>24))setTutorialStep(3);
+  if(rig.position.z<1.4&&Math.abs(rig.position.x)<5.2){if(tutorialStep<3)setTutorialStep(3);beginMansionEntry()}
+ }
+ updateMansionSequence(dt);
+ if(tutorialHudTimer>0){tutorialHudTimer-=dt;if(tutorialHudTimer<=0&&tutorialHud)tutorialHud.visible=false}
+}
 function makeArena(){
- scene.background=new THREE.Color(0x9ab59b);scene.fog=new THREE.Fog(0x9ab59b,24,75);
- const hemi=new THREE.HemisphereLight(0xdff3ff,0x35402c,2.1);scene.add(hemi);
- const sun=new THREE.DirectionalLight(0xfff1d2,2.3);sun.position.set(-8,18,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({color:0x496b43,roughness:1}));
+ scene.background=new THREE.Color(0x030907);scene.fog=new THREE.FogExp2(0x07100c,.026);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({color:0x17211a,roughness:1}));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=-.04;scene.add(floor);
  floor.userData.movementSurface=true;colliders.push(floor);
- addBox(0,2,-22,46,4,1,0x394b35);addBox(0,2,22,46,4,1,0x394b35);
- addBox(-22,2,0,1,4,44,0x394b35);addBox(22,2,0,1,4,44,0x394b35);
- addBox(-7,.65,-5,4,1.3,4,0x7d6544);addBox(7,1.05,-9,4,2.1,4,0x786044);
- addBox(0,2.0,-14,7,.8,3,0x566d48);addBox(-12,1.5,7,3,3,3,0x6a5941);
- addBox(12,1.1,8,4,2.2,4,0x6a5941);addBox(0,.35,9,6,.7,3,0x7d6544);
- [[-17,-15],[-15,14],[16,-14],[17,15],[-3,-18],[4,17]].forEach(p=>addTree(p[0],p[1],1.2));
- makeComputer();
- addLobbyDestinations();
- addHorrorDecals();
+ mansionAmbientLight=new THREE.HemisphereLight(0x879aab,0x111912,.7);scene.add(mansionAmbientLight);
+ mansionMoonLight=new THREE.DirectionalLight(0xa6c2df,.62);mansionMoonLight.position.set(-8,18,9);mansionMoonLight.castShadow=true;mansionMoonLight.shadow.mapSize.set(1024,1024);scene.add(mansionMoonLight);
+ addForestLantern; // Keep the forest helper available for the tutorial path.
+ makeMansionEnvironment();
+ lobbyGroup=new THREE.Group();scene.add(lobbyGroup);
+ makeComputer();addLobbyDestinations();
+ lobbyGroup.visible=!tutorialActive;
  const ring=new THREE.Mesh(new THREE.RingGeometry(1.2,1.28,48),new THREE.MeshBasicMaterial({color:0xc8ff75,side:THREE.DoubleSide}));
- ring.rotation.x=-Math.PI/2;ring.position.y=.015;scene.add(ring);
+ ring.rotation.x=-Math.PI/2;ring.position.set(0,.015,-5.7);lobbyGroup.add(ring);
 }
+
 function addComputerTarget(mesh,action,dynamic=false){
- mesh.userData.action=action;scene.add(mesh);computerTargets.push(mesh);
+ mesh.userData.action=action;(lobbyGroup||scene).add(mesh);computerTargets.push(mesh);
  if(dynamic)computerDynamicTargets.push(mesh);
  return mesh;
 }
 const computerDynamicTargets=[];
 function clearComputerDynamicTargets(){
- for(const mesh of computerDynamicTargets){scene.remove(mesh);mesh.geometry?.dispose();mesh.material?.map?.dispose();mesh.material?.dispose()}
+ for(const mesh of computerDynamicTargets){mesh.parent?.remove(mesh);mesh.geometry?.dispose();mesh.material?.map?.dispose();mesh.material?.dispose()}
  computerDynamicTargets.length=0;
  for(let i=computerTargets.length-1;i>=0;i--)if(computerTargets[i].userData.dynamic){computerTargets.splice(i,1)}
 }
@@ -187,23 +354,23 @@ function makeComputerButton(label,x,y,w,action){
 function makeComputer(){
  // A compact physical terminal with a screen, stand, desk and a tactile three-key keyboard.
  const deskTop=new THREE.Mesh(new THREE.BoxGeometry(3.55,.16,1.25),new THREE.MeshStandardMaterial({color:0x343d3a,metalness:.25,roughness:.7}));
- deskTop.position.set(0,1.05,-5.2);deskTop.castShadow=true;scene.add(deskTop);
+ deskTop.position.set(0,1.05,-5.2);deskTop.castShadow=true;lobbyGroup.add(deskTop);
  const stem=new THREE.Mesh(new THREE.BoxGeometry(.22,.85,.22),new THREE.MeshStandardMaterial({color:0x5d6862,metalness:.5,roughness:.4}));
- stem.position.set(0,1.55,-5.72);scene.add(stem);
+ stem.position.set(0,1.55,-5.72);lobbyGroup.add(stem);
  const frame=new THREE.Mesh(new THREE.BoxGeometry(3.25,2.12,.2),new THREE.MeshStandardMaterial({color:0x1b2521,metalness:.4,roughness:.4}));
- frame.position.set(0,2.48,-5.72);frame.castShadow=true;scene.add(frame);
+ frame.position.set(0,2.48,-5.72);frame.castShadow=true;lobbyGroup.add(frame);
  computerScreen=new THREE.Mesh(new THREE.PlaneGeometry(3.02,1.88),new THREE.MeshBasicMaterial({map:makeTextTexture(['LUCID TERMINAL','Choose a section','PLAY · SHOP · CAVES']),side:THREE.DoubleSide}));
- computerScreen.position.set(0,2.48,-5.605);scene.add(computerScreen);
+ computerScreen.position.set(0,2.48,-5.605);lobbyGroup.add(computerScreen);
  // The three screen tabs are physical, controller-clickable buttons.
- [['PLAY',-.95,'play'],['SHOP',0,'shop'],['CAVES',.95,'caves']].forEach(([label,x,page])=>{
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.82,.3),new THREE.MeshBasicMaterial({map:makeTextTexture([label],384,160),side:THREE.DoubleSide}));
+ [['PLAY',-1.13,'play'],['SHOP',-.38,'shop'],['CAVES',.38,'caves'],['ADMIN',1.13,'admin']].forEach(([label,x,page])=>{
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.68,.3),new THREE.MeshBasicMaterial({map:makeTextTexture([label],384,160),side:THREE.DoubleSide}));
   mesh.position.set(x,3.28,-5.585);addComputerTarget(mesh,{type:'page',page});
  });
  // Physical keyboard keys mirror the three screen sections.
  const keys=[['1 · PLAY',-.82,'play'],['2 · SHOP',0,'shop'],['3 · CAVES',.82,'caves']];
  keys.forEach(([label,x,page])=>{
   const key=new THREE.Mesh(new THREE.BoxGeometry(.68,.1,.42),new THREE.MeshStandardMaterial({color:0x56635d,metalness:.2,roughness:.55}));
-  key.position.set(x,1.18,-4.95);key.castShadow=true;scene.add(key);
+  key.position.set(x,1.18,-4.95);key.castShadow=true;lobbyGroup.add(key);
   const top=new THREE.Mesh(new THREE.PlaneGeometry(.58,.31),new THREE.MeshBasicMaterial({map:makeTextTexture([label],384,160),side:THREE.DoubleSide}));
   top.rotation.x=-Math.PI/2;top.position.set(x,1.235,-4.95);
   addComputerTarget(top,{type:'page',page});
@@ -213,13 +380,13 @@ function makeComputer(){
 function addLobbyDestinations(){
  for(const dest of PORTAL_DESTINATIONS){
   const postMat=new THREE.MeshStandardMaterial({color:0x46534a,roughness:.9});
-  const left=new THREE.Mesh(new THREE.BoxGeometry(.28,4,.35),postMat);left.position.set(dest.x-1.42,2,dest.z);scene.add(left);
-  const right=left.clone();right.position.x=dest.x+1.42;scene.add(right);
-  const lintel=new THREE.Mesh(new THREE.BoxGeometry(3.1,.3,.38),postMat);lintel.position.set(dest.x,4,dest.z);scene.add(lintel);
+  const left=new THREE.Mesh(new THREE.BoxGeometry(.28,4,.35),postMat);left.position.set(dest.x-1.42,2,dest.z);lobbyGroup.add(left);
+  const right=left.clone();right.position.x=dest.x+1.42;lobbyGroup.add(right);
+  const lintel=new THREE.Mesh(new THREE.BoxGeometry(3.1,.3,.38),postMat);lintel.position.set(dest.x,4,dest.z);lobbyGroup.add(lintel);
   const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.5,3.55),new THREE.MeshBasicMaterial({color:dest.color,transparent:true,opacity:.22,side:THREE.DoubleSide}));
-  glow.position.set(dest.x,1.93,dest.z+.02);scene.add(glow);
+  glow.position.set(dest.x,1.93,dest.z+.02);lobbyGroup.add(glow);
   const label=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.62),new THREE.MeshBasicMaterial({map:makeTextTexture([dest.title,'ENTER WITH CONTROLLER'],512,180),side:THREE.DoubleSide}));
-  label.position.set(dest.x,4.52,dest.z+.04);scene.add(label);
+  label.position.set(dest.x,4.52,dest.z+.04);lobbyGroup.add(label);
   const trigger=new THREE.Mesh(new THREE.PlaneGeometry(2.35,3.4),new THREE.MeshBasicMaterial({map:makeTextTexture([dest.title,'OPEN SECTION'],512,220),transparent:true,opacity:.9,side:THREE.DoubleSide}));
   trigger.position.set(dest.x,1.93,dest.z-.01);
   addComputerTarget(trigger,{type:'page',page:dest.page});
@@ -228,9 +395,8 @@ function addLobbyDestinations(){
 function updateComputerScreen(){
  if(!computerScreen)return;
  clearComputerDynamicTargets();
- const me=getLocalPlayerState();
  const balance='LC '+(profile.lucidCoins||0)+'  HC '+(profile.hollowCoins||0)+'  LD '+(profile.lucidDiamonds||0);
- let lines=['LUCID TERMINAL',balance,'ROOM '+(room?.code||'SOLO')+' · '+(room?.players?.length||1)+'/12'];
+ let lines=['LUCID MANSION TERMINAL',balance,'ROOM '+(room?.code||'SOLO')+' · '+(room?.players?.length||1)+'/12'];
  if(computerPage==='play'){
   lines.push('MODE: '+mode.toUpperCase(),'MAP: '+map,'Choose a mode and map, then submit your vote.');
   makeComputerButton('NEXT MODE',-.92,2.45,1.0,{type:'nextMode'});
@@ -245,7 +411,7 @@ function updateComputerScreen(){
   });
   const equipped=COSMETICS.find(c=>c.id===profile.equippedCosmetic);
   if(equipped)lines.push('EQUIPPED: '+equipped.name);
- }else{
+ }else if(computerPage==='caves'){
   lines.push('CAVE SUPPLIES · BUY WITH YOUR COINS','Supplies are added to your cave backpack.');
   CAVE_SUPPLIES.forEach((item,i)=>{
    const x=-1.05+(i%3)*1.05,y=2.3-Math.floor(i/3)*.52;
@@ -253,12 +419,46 @@ function updateComputerScreen(){
    makeComputerButton(item.name.toUpperCase()+' '+item.price+' · OWN '+count,x,y,.98,{type:'caveItem',id:item.id});
   });
   lines.push('OWNED: '+CAVE_SUPPLIES.reduce((sum,item)=>sum+(profile.caveItems?.[item.id]||0),0)+' SUPPLIES');
+ }else if(computerPage==='admin'){
+  if(adminState.unlocked){
+   lines.push('ADMIN ACCESS VERIFIED','THREE SERVER KEYS ACCEPTED','This session has admin authorization.');
+   makeComputerButton('LOCK ADMIN',0,1.75,1.2,{type:'adminLock'});
+  }else{
+   const count=adminState.keys[adminState.keyIndex]?.length||0;
+   lines.push('TRIPLE-KEY ADMIN ACCESS','KEY '+(adminState.keyIndex+1)+' OF 3 · '+count+'/12 DIGITS',adminState.pending?'VERIFYING KEYS...':(adminState.message||'Enter each 12-digit key in order.'));
+   const xs=[-1.12,-.56,0,.56,1.12];
+   for(let digit=0;digit<10;digit++){
+    const x=xs[digit%5],y=digit<5?2.36:1.93;
+    makeComputerButton(String(digit),x,y,.42,{type:'adminDigit',digit:String(digit)});
+   }
+   makeComputerButton('DELETE',-.68,1.58,.65,{type:'adminBack'});
+   makeComputerButton('RESET',0,1.58,.65,{type:'adminReset'});
+   makeComputerButton('BACK',.68,1.58,.65,{type:'page',page:'play'});
+  }
  }
  const old=computerScreen.material.map;
  computerScreen.material.map=makeTextTexture(lines);computerScreen.material.needsUpdate=true;old?.dispose();
 }
+
 function openComputerPage(page){
- computerPage=['play','shop','caves'].includes(page)?page:'play';
+ computerPage=['play','shop','caves','admin'].includes(page)?page:'play';
+ if(page==='admin'&&!adminState.unlocked){adminState.message='Three separate keys are required.';adminState.keys=['','',''];adminState.keyIndex=0;adminState.pending=false;}
+ updateComputerScreen();
+}
+function resetAdminEntry(message=''){
+ adminState.keys=['','',''];adminState.keyIndex=0;adminState.pending=false;adminState.message=message;updateComputerScreen();
+}
+function enterAdminDigit(digit){
+ if(adminState.pending||adminState.unlocked||adminState.keyIndex>2)return;
+ const current=adminState.keys[adminState.keyIndex];
+ if(current.length>=12)return;
+ adminState.keys[adminState.keyIndex]=current+digit;
+ if(adminState.keys[adminState.keyIndex].length===12){
+  if(adminState.keyIndex<2)adminState.keyIndex++;
+  else{
+   adminState.pending=true;adminState.message='';send('adminUnlock',{keys:adminState.keys});
+  }
+ }
  updateComputerScreen();
 }
 function syncProfile(){
@@ -579,6 +779,10 @@ function connectRoom(){
    if(m.type==='joined'){selfId=m.selfId;room=m.room;mode=room.mode||mode;map=room.map||map;if(m.profile){profile={...profile,...m.profile};saveProfile();renderRoster()}status('Room '+room.code+' ready · '+room.players.length+'/12');resolve();return}
    if(m.type==='room'){room=m.room;setStatusFromRoom();syncRoomAvatars();return}
    if(m.type==='positions'){m.players.forEach(p=>{if(p.id!==selfId)makeRemote(p)})}
+   if(m.type==='adminGranted'){adminState.unlocked=true;adminState.pending=false;adminState.message='Access granted.';computerPage='admin';updateComputerScreen();status('ADMIN ACCESS GRANTED');}
+   if(m.type==='adminDenied'){adminState.unlocked=false;resetAdminEntry(m.message||'Incorrect keys. Try again.');status('Admin access denied.');}
+   if(m.type==='adminLocked'){adminState.unlocked=false;resetAdminEntry('Admin session locked.');}
+   if(m.type==='announcement'){status('SERVER: '+String(m.text||''));}
   };
   ws.onerror=()=>{status('Multiplayer connection failed. Check the server and try again.');reject(new Error('WebSocket connection failed'))};
   ws.onclose=()=>status('Disconnected from multiplayer server.');
@@ -626,7 +830,7 @@ function controllerWorldPosition(controller){
  const p=new THREE.Vector3();controller.getWorldPosition(p);return p;
 }
 function handleBoardInput(){
- const session=renderer.xr.getSession();if(!session)return;
+ const session=renderer.xr.getSession();if(!session||!lobbyReady)return;
  hands.forEach((controller,i)=>{
   const source=session.inputSources[i],down=!!source?.gamepad?.buttons?.[0]?.pressed;
   if(down&&!triggerWasDown[i]){
@@ -636,6 +840,7 @@ function handleBoardInput(){
    const hit=raycaster.intersectObjects(computerTargets,false)[0]?.object;
    if(hit){
     const action=hit.userData.action||{};
+    if(tutorialHudTimer>0&&tutorialHud){tutorialHud.visible=false;tutorialHudTimer=0}
     if(action.type==='page')openComputerPage(action.page);
     else if(action.type==='nextMode'){
      const idx=MODES.findIndex(x=>x[1]===mode);mode=MODES[(idx+1+MODES.length)%MODES.length][1];updateComputerScreen();
@@ -645,6 +850,11 @@ function handleBoardInput(){
      send('vote',{mode,map});status('Vote submitted: '+mode+' · '+map);updateComputerScreen();
     }else if(action.type==='cosmetic')purchaseCosmetic(action.id);
     else if(action.type==='caveItem')purchaseCaveItem(action.id);
+    else if(action.type==='adminDigit')enterAdminDigit(action.digit);
+    else if(action.type==='adminBack'){
+     if(!adminState.pending&&!adminState.unlocked){if(adminState.keys[adminState.keyIndex].length)adminState.keys[adminState.keyIndex]=adminState.keys[adminState.keyIndex].slice(0,-1);else if(adminState.keyIndex>0){adminState.keyIndex--;adminState.keys[adminState.keyIndex]=adminState.keys[adminState.keyIndex].slice(0,-1)}updateComputerScreen()}
+    }else if(action.type==='adminReset')resetAdminEntry('All three keys cleared.');
+    else if(action.type==='adminLock'){send('adminLock');adminState.unlocked=false;resetAdminEntry('Admin session locked.')}
     pulseController(i,.32,45);
    }
   }
@@ -790,6 +1000,7 @@ function handPushAndPhysics(dt){
   const delta=localPosition.clone().sub(handLast[i]);
   const contact=findMovementContact(worldPosition);
   if(contact&&delta.lengthSq()>.000025){
+   if(!contact.surface.object.userData.movementSurface&&delta.lengthSq()>.002)tutorialSawWallPush=true;
    const normalSpeed=delta.dot(contact.normal),allowedDelta=delta.clone();
    // Only the component moving away from a surface is removed; planted-hand strokes push smoothly.
    if(normalSpeed>0)allowedDelta.addScaledVector(contact.normal,-normalSpeed);
@@ -816,7 +1027,7 @@ function handPushAndPhysics(dt){
 function startRenderLoop(){
  renderer.setAnimationLoop((time,frame)=>{
   const dt=Math.min(clock.getDelta(),.04);if(renderer.xr.isPresenting)awardPlayXP(dt);
-  if(renderer.xr.isPresenting){handleBoardInput();handleCombatInput(dt);handPushAndPhysics(dt);updateLooseParts(dt)}
+  if(renderer.xr.isPresenting){handleBoardInput();handleCombatInput(dt);handPushAndPhysics(dt);updateLooseParts(dt);updateTutorial(dt)}
   moveAccumulator+=dt;
   if(moveAccumulator>.08&&renderer.xr.isPresenting){
    moveAccumulator=0;
@@ -865,12 +1076,17 @@ async function startVR(){
   renderer.xr.enabled=true;
   renderer.xr.setReferenceSpaceType('local-floor');
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  // Build everything while the launcher is still visible. A startup error can no longer strand
-  // the player on a black screen with no way to recover.
+  // New players begin with an interactive movement tutorial outside the mansion.
+  let completedTutorial=false;try{completedTutorial=localStorage.getItem('lucidPrimalTutorialComplete')==='1'}catch{}
+  tutorialActive=!completedTutorial;tutorialStep=0;tutorialTime=0;tutorialStageTime=0;tutorialSawWallPush=false;
+  mansionSequenceActive=false;mansionSequenceTime=0;lobbyReady=completedTutorial;adminState.keys=['','',''];adminState.keyIndex=0;adminState.unlocked=false;adminState.pending=false;adminState.message='';
   makeArena();cacheMovementSurfaces();
   localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});
   scene.add(localAvatar);syncRoomAvatars();setupControllers();
-  camera.position.set(0,0,0);rig.position.set(0,0,0);velocity.set(0,0,0);handInitialized=false;combatHandInitialized=false;
+  camera.position.set(0,0,0);rig.position.set(0,0,0, tutorialActive?16.5:-2.0);velocity.set(0,0,0);handInitialized=false;combatHandInitialized=false;
+  tutorialStartPosition.copy(rig.position);
+  if(tutorialActive)setTutorialStep(0);else if(tutorialHud)tutorialHud.visible=false;
+  if(!tutorialActive){lobbyReady=true;if(lobbyGroup)lobbyGroup.visible=true;}
   status('Starting immersive VR…');
   session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
   await renderer.xr.setSession(session);
@@ -888,7 +1104,7 @@ async function startVR(){
   try{if(renderer){renderer.setAnimationLoop(null);renderer.dispose()}}catch{}
   renderer=null;scene=null;camera=null;rig=null;world=null;localAvatar=null;
   hands.length=0;computerTargets.length=0;computerDynamicTargets.length=0;boardTargets.length=0;
-  handInitialized=false;combatHandInitialized=false;
+  handInitialized=false;combatHandInitialized=false;tutorialHud=null;lobbyGroup=null;mansionLights=[];mansionSequenceActive=false;lobbyReady=false;
  }
 }
 $('enter').addEventListener('click',startVR);
