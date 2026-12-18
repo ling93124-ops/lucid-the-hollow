@@ -72,6 +72,7 @@ let computerPage='play',computerScreen=null,lobbyGroup=null;
 let computerRig=null,computerMouse=null,computerMousePad=null,computerCursor=null,mouseHeldBy=-1;
 const mouseGripWasDown=[false,false];
 let computerTypingBuffer='';
+let computerStatusMessage='';
 let hatchAssembly=null,hatchPanelPivot=null,hatchLabel=null,hatchOpen=false,industrialDoors=[];
 const HATCH={x:0,z:-5.72,halfWidth:1.18,halfDepth:1.08};
 const UNDERGROUND_FLOOR=-6.15;
@@ -666,11 +667,13 @@ function updateComputerScreen(){
  const balance='LC '+(profile.lucidCoins||0)+'  HC '+(profile.hollowCoins||0)+'  LD '+(profile.lucidDiamonds||0);
  let lines=['PRIMAL UNDERGROUND TERMINAL',balance,'ROOM CODE '+(room?.code||'SOLO')+' · '+(room?.players?.length||1)+'/12 PLAYERS'];
  if(computerPage==='play'){
-  lines.push('MODE: '+mode.toUpperCase(),'MAP: '+map,'ROOM CODE: '+(room?.code||'SOLO'),'GRIP MOUSE · TRIGGER TO CLICK');
-  if(computerTypingBuffer)lines.push('KEYBOARD: '+computerTypingBuffer);
+  lines.push('MODE: '+mode.toUpperCase(),'MAP: '+map,'ROOM CODE: '+(room?.code||'SOLO'),'TYPE A CODE BELOW TO JOIN A FRIEND');
+  if(computerTypingBuffer)lines.push('JOIN CODE: '+computerTypingBuffer);
+  if(computerStatusMessage)lines.push(computerStatusMessage);
   makeComputerButton('NEXT MODE',-1.05,2.0,1.0,{type:'nextMode'});
   makeComputerButton('NEXT MAP',0,2.0,1.0,{type:'nextMap'});
   makeComputerButton('SUBMIT VOTE',1.05,2.0,1.0,{type:'vote'});
+  makeComputerButton('JOIN ROOM',0,1.72,1.15,{type:'joinRoom'});
  }else if(computerPage==='shop'){
   lines.push('COSMETICS · OWNED ITEMS EQUIP FREE','Tap a cosmetic to buy or equip it.');
   COSMETICS.forEach((item,i)=>{
@@ -727,10 +730,16 @@ function handleComputerKey(key){
  if(key==='F4'){openComputerPage('admin');return}
  if(key==='MODE'){const idx=MODES.findIndex(x=>x[1]===mode);mode=MODES[(idx+1+MODES.length)%MODES.length][1];}
  else if(key==='MAP'){const idx=MAPS.indexOf(map);map=MAPS[(idx+1+MAPS.length)%MAPS.length];}
- else if(key==='VOTE'||key==='ENTER'){send('vote',{mode,map});}
+ else if(key==='VOTE'){send('vote',{mode,map});}
+ else if(key==='ENTER'){submitRoomJoin();}
  else if(key==='BKSP'){computerTypingBuffer=computerTypingBuffer.slice(0,-1);}
  else if(/^[A-Z0-9]$/.test(key)){computerTypingBuffer=(computerTypingBuffer+key).slice(-20);}
  updateComputerScreen();
+}
+function submitRoomJoin(){
+ const code=computerTypingBuffer.trim().toUpperCase();
+ if(!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)){computerStatusMessage='ENTER A VALID 6-CHARACTER CODE';updateComputerScreen();return}
+ computerStatusMessage='JOINING '+code+'...';updateComputerScreen();send('switchRoom',{code});
 }
 function executeComputerAction(action){
  if(action.type==='page')openComputerPage(action.page);
@@ -738,7 +747,8 @@ function executeComputerAction(action){
  else if(action.type==='nextMap'){const idx=MAPS.indexOf(map);map=MAPS[(idx+1+MAPS.length)%MAPS.length];updateComputerScreen();}
  else if(action.type==='setMode'){mode=action.mode;updateComputerScreen();status('Mode selected: '+mode.replaceAll('_',' ').toUpperCase());}
  else if(action.type==='setMap'){map=action.map;updateComputerScreen();status('Map selected: '+map);}
- else if(action.type==='vote'){send('vote',{mode,map});updateComputerScreen();}
+ else if(action.type==='vote'){send('vote',{mode,map});computerStatusMessage='VOTE SUBMITTED';updateComputerScreen();}
+ else if(action.type==='joinRoom')submitRoomJoin();
  else if(action.type==='hatchToggle')toggleHatch();
  else if(action.type==='doorToggle')toggleIndustrialDoor(action.index);
  else if(action.type==='cosmetic')purchaseCosmetic(action.id);
@@ -1145,8 +1155,8 @@ function connectRoom(){
   let playerName='Player';try{playerName=localStorage.getItem('lucidPrimalPlayerName')||'Player'}catch{}
   ws.onopen=()=>ws.send(JSON.stringify({type:'create',name:playerName,profile}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
-   if(m.type==='error'){status(m.message);reject(new Error(m.message));return}
-   if(m.type==='joined'){selfId=m.selfId;room=m.room;mode=room.mode||mode;map=room.map||map;if(m.profile){profile={...profile,...m.profile};saveProfile();renderRoster()}status('Room '+room.code+' ready · '+room.players.length+'/12');resolve();return}
+   if(m.type==='error'){status(m.message);if(scene){computerStatusMessage=m.message;updateComputerScreen()}reject(new Error(m.message));return}
+   if(m.type==='joined'){selfId=m.selfId;room=m.room;mode=room.mode||mode;map=room.map||map;if(m.profile){profile={...profile,...m.profile};saveProfile();renderRoster()}computerTypingBuffer='';computerStatusMessage='CONNECTED TO '+room.code;status('Room '+room.code+' ready · '+room.players.length+'/12');if(scene){syncRoomAvatars();updateComputerScreen()}resolve();return}
    if(m.type==='room'){room=m.room;setStatusFromRoom();syncRoomAvatars();return}
    if(m.type==='positions'){m.players.forEach(p=>{if(p.id!==selfId)makeRemote(p)})}
    if(m.type==='adminGranted'){adminState.unlocked=true;adminState.pending=false;adminState.message='Access granted.';computerPage='admin';updateComputerScreen();status('ADMIN ACCESS GRANTED');}
@@ -1477,7 +1487,7 @@ async function startVR(){
   let completedTutorial=false;try{completedTutorial=localStorage.getItem('lucidPrimalTutorialComplete')==='1'}catch{}
   tutorialActive=!completedTutorial;tutorialStep=0;tutorialTime=0;tutorialStageTime=0;tutorialSawWallPush=false;
   mansionSequenceActive=false;mansionSequenceTime=0;lobbyReady=completedTutorial;adminState.keys=['','',''];adminState.keyIndex=0;adminState.unlocked=false;adminState.pending=false;adminState.message='';
-  mouseHeldBy=-1;mouseGripWasDown[0]=false;mouseGripWasDown[1]=false;computerTypingBuffer='';
+  mouseHeldBy=-1;mouseGripWasDown[0]=false;mouseGripWasDown[1]=false;computerTypingBuffer='';computerStatusMessage='';
   makeArena();cacheMovementSurfaces();
   localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});
   scene.add(localAvatar);syncRoomAvatars();setupControllers();
