@@ -386,7 +386,8 @@ function applyAvatarCosmetic(avatar,id='classic'){
 function createAvatarFor(p){
  const avatar=p?.role==='monster'?makeMonsterAvatar(p.selectedMonster||0):makePlayerAvatar();
  avatar.userData.role=p?.role||'player';
- applyAvatarCosmetic(avatar,p?.equippedCosmetic||'classic');
+ avatar.userData.cosmeticId=p?.equippedCosmetic||'classic';
+ applyAvatarCosmetic(avatar,avatar.userData.cosmeticId);
  return avatar;
 }
 const looseParts=[],bloodParticles=[],bloodMarks=[];
@@ -464,7 +465,7 @@ function makeRemote(p){
  const desiredRole=p.role||((mode==='sandbox')?'monster':'player');
  const desiredMonster=desiredRole==='monster'?Math.max(0,Math.min(19,Number(p.selectedMonster)||0)):-1;
  let g=remotePlayers.get(p.id);
- if(!g||g.userData.role!==desiredRole||(desiredRole==='monster'&&g.userData.monsterIndex!==desiredMonster)||(g.userData.wasAlive===false&&p.alive!==false)){
+ if(!g||g.userData.role!==desiredRole||(desiredRole==='monster'&&g.userData.monsterIndex!==desiredMonster)||g.userData.cosmeticId!==(p.equippedCosmetic||'classic')||(g.userData.wasAlive===false&&p.alive!==false)){
   if(g)scene.remove(g);
   g=createAvatarFor({...p,role:desiredRole,selectedMonster:desiredMonster});scene.add(g);remotePlayers.set(p.id,g);
  }
@@ -476,10 +477,12 @@ function syncLocalAvatar(){
  if(!scene)return;
  const p=getLocalPlayerState();if(!p)return;
  const desiredRole=p.role||'player';
- if(!localAvatar||localAvatar.userData.role!==desiredRole||(desiredRole==='monster'&&localAvatar.userData.monsterIndex!==(p.selectedMonster||0))||(localAvatar.userData.wasAlive===false&&p.alive!==false)){
+ if(!localAvatar||localAvatar.userData.role!==desiredRole||(desiredRole==='monster'&&localAvatar.userData.monsterIndex!==(p.selectedMonster||0))||localAvatar.userData.cosmeticId!==(p.equippedCosmetic||'classic')||(localAvatar.userData.wasAlive===false&&p.alive!==false)){
   if(localAvatar)scene.remove(localAvatar);
   localAvatar=createAvatarFor(p);scene.add(localAvatar);
  }
+ // Hide only the local copy of the face: other players construct their own fully visible copy.
+ if(localAvatar.userData.faceGroup)localAvatar.userData.faceGroup.visible=false;
  syncAvatarCombat(localAvatar,p,selfId);
 }
 function syncRoomAvatars(){
