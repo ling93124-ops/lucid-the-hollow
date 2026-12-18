@@ -1222,42 +1222,6 @@ function updateTrackedHandGestures(){
 function controllerWorldPosition(controller){
  const p=new THREE.Vector3();controller.getWorldPosition(p);return p;
 }
-function handleBoardInput(){
- const session=renderer.xr.getSession();if(!session||!lobbyReady)return;
- hands.forEach((controller,i)=>{
-  const source=session.inputSources[i],down=!!source?.gamepad?.buttons?.[0]?.pressed;
-  if(down&&!triggerWasDown[i]){
-   const origin=controller.getWorldPosition(new THREE.Vector3());
-   const direction=controller.getWorldDirection(new THREE.Vector3());
-   raycaster.set(origin,direction);raycaster.far=9;
-   const hit=raycaster.intersectObjects(computerTargets,false)[0]?.object;
-   if(hit){
-    const action=hit.userData.action||{};
-    if(tutorialHudTimer>0&&tutorialHud){tutorialHud.visible=false;tutorialHudTimer=0}
-    if(action.type==='page')openComputerPage(action.page);
-    else if(action.type==='nextMode'){
-     const idx=MODES.findIndex(x=>x[1]===mode);mode=MODES[(idx+1+MODES.length)%MODES.length][1];updateComputerScreen();
-    }else if(action.type==='nextMap'){
-     const idx=MAPS.indexOf(map);map=MAPS[(idx+1+MAPS.length)%MAPS.length];updateComputerScreen();
-    }else if(action.type==='setMode'){mode=action.mode;updateComputerScreen();status('Mode selected: '+mode.replaceAll('_',' ').toUpperCase());}
-    else if(action.type==='setMap'){map=action.map;updateComputerScreen();status('Map selected: '+map);}
-    else if(action.type==='vote'){
-     send('vote',{mode,map});status('Vote submitted: '+mode+' · '+map);updateComputerScreen();
-    }else if(action.type==='hatchToggle')toggleHatch();
-    else if(action.type==='doorToggle')toggleIndustrialDoor(action.index);
-    else if(action.type==='cosmetic')purchaseCosmetic(action.id);
-    else if(action.type==='caveItem')purchaseCaveItem(action.id);
-    else if(action.type==='adminDigit')enterAdminDigit(action.digit);
-    else if(action.type==='adminBack'){
-     if(!adminState.pending&&!adminState.unlocked){if(adminState.keys[adminState.keyIndex].length)adminState.keys[adminState.keyIndex]=adminState.keys[adminState.keyIndex].slice(0,-1);else if(adminState.keyIndex>0){adminState.keyIndex--;adminState.keys[adminState.keyIndex]=adminState.keys[adminState.keyIndex].slice(0,-1)}updateComputerScreen()}
-    }else if(action.type==='adminReset')resetAdminEntry('All three keys cleared.');
-    else if(action.type==='adminLock'){send('adminLock');adminState.unlocked=false;resetAdminEntry('Admin session locked.')}
-    pulseController(i,.32,45);
-   }
-  }
-  triggerWasDown[i]=down;
- });
-}
 function beMonsterRound(){return ['hide_seek','hunt','bounty','lights_out'].includes(room?.mode||mode)}
 function findSurvivorNear(handPos,kind='body'){
  let best=null,bestDistance=Infinity;
