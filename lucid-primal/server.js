@@ -14,7 +14,14 @@ const MODES = new Set(["hide_seek", "hunt", "bounty", "lights_out", "sandbox", "
 const BE_MONSTER_MODES = new Set(["hide_seek", "hunt", "bounty", "lights_out"]);
 const MAPS = new Set(["Overgrown Jungle", "Crystal Caverns", "The Facility", "Frostbite Ridge", "Abandoned Park"]);
 const CURRENCIES = ["lucidCoins", "hollowCoins", "lucidDiamonds"];
+const ADMIN_KEYS = [process.env.ADMIN_KEY_1, process.env.ADMIN_KEY_2, process.env.ADMIN_KEY_3];
+const adminAttemptsByAddress = new Map();
 const rooms = new Map();
+function adminKeysConfigured(){return ADMIN_KEYS.every(key=>typeof key==="string"&&/^\\d{12}$/.test(key))}
+function safeSecretMatch(candidate, expected){
+  const a=Buffer.from(String(candidate||"")),b=Buffer.from(String(expected||""));
+  return a.length===b.length&&crypto.timingSafeEqual(a,b);
+}
 
 function freshProfile() {
   return { level: 1, xp: 0, lucidCoins: 250, hollowCoins: 250, lucidDiamonds: 0, selectedMonster: 0, inventory: {}, ownedMonsters: [0], ownedCosmetics: ["classic"], equippedCosmetic: "classic", caveItems: {} };
@@ -119,7 +126,8 @@ wss.on("connection", ws => {
         id: crypto.randomUUID(), ws, name: safeName(msg.name), profile: profileFor(msg.profile),
         position: { x: 0, y: 1.6, z: 0 }, handPositions: null, yaw: 0, lastMoveAt: 0, lastAttackAt: 0,
         health: 100, alive: true, parts: { head: true, leftArm: true, rightArm: true }, respawnAt: null,
-        role: "player", vote: { mode: room.mode, map: room.map }, ready: false
+        role: "player", admin: false, adminAttempts: 0, adminLockedUntil: 0,
+        vote: { mode: room.mode, map: room.map }, ready: false
       };
       if (!room.hostId) room.hostId = player.id;
       player.room = room;
@@ -214,6 +222,43 @@ wss.on("connection", ws => {
       player.parts[part] = true;
       player.health = Math.min(100, player.health + 8);
       broadcast(room, "room", { room: snapshot(room) });
+    } else if (msg.type === "adminUnlock") {
+      const now = Date.now();
+      const address = String(ws._socket?.remoteAddress || player.id);
+      const ledger = adminAttemptsByAddress.get(address) || { attempts: 0, lockedUntil: 0 };
+      if (!adminKeysConfigured()) {
+        send(ws, "adminDenied", { message: "Admin keys are not configured on the server." });
+        return;
+      }
+      if (now < ledger.lockedUntil) {
+        send(ws, "adminDenied", { message: "Too many attempts. Try again later." });
+        return;
+      }
+      const insideMansion = Math.abs(player.position.x) < 14 && player.position.z > -18.5 && player.position.z < 1.5;
+      const supplied = Array.isArray(msg.keys) ? msg.keys : [];
+      const valid = insideMansion && supplied.length === 3 &&
+        ADMIN_KEYS.every((expected, index) => safeSecretMatch(supplied[index], expected));
+      if (valid) {
+        player.admin = true; ledger.attempts = 0; ledger.lockedUntil = 0;
+        adminAttemptsByAddress.set(address, ledger);
+        send(ws, "adminGranted", { message: "Three-key verification passed." });
+      } else {
+        ledger.attempts += 1;
+        if (ledger.attempts >= 5) { ledger.attempts = 0; ledger.lockedUntil = now + 60_000; }
+        adminAttemptsByAddress.set(address, ledger);
+        send(ws, "adminDenied", { message: "Incorrect keys or you are not inside the mansion." });
+      }
+    } else if (msg.type === "adminLock") {
+      player.admin = false;
+      send(ws, "adminLocked", {});
+    } else if (msg.type === "adminAction") {
+      if (!player.admin) return send(ws, "adminDenied", { message: "Admin access required." });
+      const action = String(msg.action || "");
+      if (action === "announce") {
+        const announcement = String(msg.text || "").replace(/[<>]/g, "").trim().slice(0, 120);
+        if (!announcement) return;
+        for (const activeRoom of rooms.values()) broadcast(activeRoom, "announcement", { text: announcement, from: player.name });
+      }
     } else if (msg.type === "profile") {
       // Prototype only: profiles remain client-local until a durable database is connected.
       player.profile = profileFor(msg.profile);
