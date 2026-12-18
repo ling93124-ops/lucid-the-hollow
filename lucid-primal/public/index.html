@@ -23,6 +23,7 @@ label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{
 </main>
 <script type="module">
 import * as THREE from './vendor/three.module.js';
+document.documentElement.dataset.primalModuleReady='1';
 
 const $=id=>document.getElementById(id), status=t=>{const el=$('status');if(el)el.textContent=t;};
 const profileKey='lucidPrimalProfile';
@@ -1554,7 +1555,7 @@ async function startVR(){
   handInitialized=false;combatHandInitialized=false;tutorialHud=null;lobbyGroup=null;mansionLights=[];mansionSequenceActive=false;lobbyReady=false;
  }
 }
-$('enter').addEventListener('click',startVR);
+$('enter').addEventListener('click',()=>{$('enter').dataset.vrClicked='1';startVR()});
 if(!navigator.xr)status('No WebXR detected. Open in the Meta Quest Browser over HTTPS.');
 else navigator.xr.isSessionSupported('immersive-vr').then(ok=>status(ok?'Quest VR detected. Ready to enter.':'No immersive VR headset detected.'));
 addEventListener('resize',()=>{if(camera&&renderer){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}});
