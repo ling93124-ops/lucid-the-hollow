@@ -1151,12 +1151,41 @@ function updateLooseParts(dt){
 function setStatusFromRoom(){if(room)status('VR connected · Room '+room.code+' · '+room.players.length+'/12 players')}
 function connectRoom(){
  return new Promise((resolve,reject)=>{
-  const scheme=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(scheme+'://'+location.host);
+  let settled=false;
+  let joined=false;
+  let timeout=null;
+  const showNetworkError=message=>{
+   status(message);
+   if(scene){computerStatusMessage=String(message).slice(0,72);updateComputerScreen();}
+  };
+  const failBeforeJoin=message=>{
+   if(!settled){settled=true;if(timeout)clearTimeout(timeout);reject(new Error(message));}
+   showNetworkError(message);
+  };
+  const scheme=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(scheme+'://'+location.host);
   let playerName='Player';try{playerName=localStorage.getItem('lucidPrimalPlayerName')||'Player'}catch{}
+  timeout=setTimeout(()=>{
+   if(!joined){
+    try{ws.close()}catch{}
+    failBeforeJoin('Multiplayer timed out. The VR world is still available.');
+   }
+  },10000);
   ws.onopen=()=>ws.send(JSON.stringify({type:'create',name:playerName,profile}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
-   if(m.type==='error'){status(m.message);if(scene){computerStatusMessage=m.message;updateComputerScreen()}reject(new Error(m.message));return}
-   if(m.type==='joined'){selfId=m.selfId;room=m.room;mode=room.mode||mode;map=room.map||map;if(m.profile){profile={...profile,...m.profile};saveProfile();renderRoster()}computerTypingBuffer='';computerStatusMessage='CONNECTED TO '+room.code;status('Room '+room.code+' ready · '+room.players.length+'/12');if(scene){syncRoomAvatars();updateComputerScreen()}resolve();return}
+   if(m.type==='error'){
+    failBeforeJoin(m.message||'Multiplayer server rejected the connection.');
+    return;
+   }
+   if(m.type==='joined'){
+    joined=true;settled=true;if(timeout)clearTimeout(timeout);
+    selfId=m.selfId;room=m.room;mode=room.mode||mode;map=room.map||map;
+    if(m.profile){profile={...profile,...m.profile};saveProfile();renderRoster()}
+    computerTypingBuffer='';computerStatusMessage='CONNECTED TO '+room.code;
+    status('Room '+room.code+' ready · '+room.players.length+'/12');
+    if(scene){syncRoomAvatars();updateComputerScreen()}
+    resolve();return;
+   }
    if(m.type==='room'){room=m.room;setStatusFromRoom();syncRoomAvatars();return}
    if(m.type==='positions'){m.players.forEach(p=>{if(p.id!==selfId)makeRemote(p)})}
    if(m.type==='adminGranted'){adminState.unlocked=true;adminState.pending=false;adminState.message='Access granted.';computerPage='admin';updateComputerScreen();status('ADMIN ACCESS GRANTED');}
@@ -1164,8 +1193,11 @@ function connectRoom(){
    if(m.type==='adminLocked'){adminState.unlocked=false;resetAdminEntry('Admin session locked.');}
    if(m.type==='announcement'){status('SERVER: '+String(m.text||''));}
   };
-  ws.onerror=()=>{status('Multiplayer connection failed. Check the server and try again.');reject(new Error('WebSocket connection failed'))};
-  ws.onclose=()=>status('Disconnected from multiplayer server.');
+  ws.onerror=()=>failBeforeJoin('Multiplayer connection failed. The VR world is still available.');
+  ws.onclose=()=>{
+   if(!joined)failBeforeJoin('Multiplayer disconnected before joining. The VR world is still available.');
+   else if(scene)showNetworkError('Multiplayer disconnected.');
+  };
  });
 }
 function send(type,data={}){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type,...data}))}
@@ -1474,8 +1506,8 @@ async function startVR(){
   // IMPORTANT: requestSession must happen immediately during the click gesture.
   // Do not await support checks or multiplayer/network operations before this call.
   session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
-  status('Connecting to your room…');
-  await connectRoom();
+  // Build and present the first VR frame immediately. Never wait for multiplayer
+  // before attaching the WebXR session or the headset can sit in a black screen.
   status('Building the VR world…');
   scene=new THREE.Scene();world=new THREE.Group();scene.add(world);
   camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,120);
@@ -1505,6 +1537,12 @@ async function startVR(){
   document.body.appendChild(renderer.domElement);
   session.addEventListener('end',()=>location.reload());
   startRenderLoop();
+  // Multiplayer is deliberately non-blocking: a slow room handshake must not
+  // stop the local VR world from appearing.
+  connectRoom().catch(error=>{
+   computerStatusMessage=('NETWORK ERROR: '+(error?.message||String(error))).slice(0,72);
+   if(computerRig)updateComputerScreen();
+  });
  }catch(e){
   try{if(session&&session.active)await session.end()}catch{}
   status('VR startup failed: '+(e?.message||String(e))+' — press ENTER VR WORLD to retry.');
