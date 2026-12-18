@@ -158,7 +158,7 @@ wss.on("connection", ws => {
       if (now - player.lastMoveAt < 30) return; // cap movement updates to ~33 Hz
       const x = Number(msg.x), y = Number(msg.y), z = Number(msg.z);
       // A grounded VR rig may jump, but cannot report impossible sky-high positions.
-      if (![x,y,z].every(Number.isFinite) || Math.abs(x)>25 || y < 0 || y > 7 || Math.abs(z)>25) return;
+      if (![x,y,z].every(Number.isFinite) || Math.abs(x)>25 || y < -7.2 || y > 7 || Math.abs(z)>25) return;
       player.lastMoveAt = now;
       player.position = { x, y, z };
       const yaw = Number(msg.yaw);
@@ -167,7 +167,7 @@ wss.on("connection", ws => {
         const parsedHands = msg.hands.map(h => ({ x:Number(h?.x), y:Number(h?.y), z:Number(h?.z) }));
         const validHands = parsedHands.every(h =>
           [h.x,h.y,h.z].every(Number.isFinite) &&
-          Math.abs(h.x) <= 25 && h.y >= -1 && h.y <= 8 && Math.abs(h.z) <= 25 &&
+          Math.abs(h.x) <= 25 && h.y >= -8.2 && h.y <= 8 && Math.abs(h.z) <= 25 &&
           Math.hypot(h.x-x,h.y-y,h.z-z) <= 3.2
         );
         player.handPositions = validHands ? parsedHands : null;
