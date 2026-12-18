@@ -46,7 +46,7 @@ function snapshot(room) {
       id: p.id, name: p.name, level: p.profile.level, selectedMonster: p.profile.selectedMonster,
       equippedCosmetic: p.profile.equippedCosmetic, role: p.role, health: p.health, alive: p.alive, parts: { ...p.parts },
       x: p.position.x, y: p.position.y, z: p.position.z,
-      vote: p.vote, ready: p.ready
+      vote: p.vote, ready: p.ready, hands: p.handPositions, yaw: p.yaw
     }))
   };
 }
@@ -117,7 +117,7 @@ wss.on("connection", ws => {
       if (room.players.size >= MAX_PLAYERS) return send(ws, "error", { message: "This room is full (12 players max)." });
       player = {
         id: crypto.randomUUID(), ws, name: safeName(msg.name), profile: profileFor(msg.profile),
-        position: { x: 0, y: 1.6, z: 0 }, lastMoveAt: 0, lastAttackAt: 0,
+        position: { x: 0, y: 1.6, z: 0 }, handPositions: null, yaw: 0, lastMoveAt: 0, lastAttackAt: 0,
         health: 100, alive: true, parts: { head: true, leftArm: true, rightArm: true }, respawnAt: null,
         role: "player", vote: { mode: room.mode, map: room.map }, ready: false
       };
@@ -153,8 +153,22 @@ wss.on("connection", ws => {
       if (![x,y,z].every(Number.isFinite) || Math.abs(x)>25 || y < 0 || y > 7 || Math.abs(z)>25) return;
       player.lastMoveAt = now;
       player.position = { x, y, z };
+      const yaw = Number(msg.yaw);
+      if (Number.isFinite(yaw)) player.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      if (Array.isArray(msg.hands) && msg.hands.length === 2) {
+        const parsedHands = msg.hands.map(h => ({ x:Number(h?.x), y:Number(h?.y), z:Number(h?.z) }));
+        const validHands = parsedHands.every(h =>
+          [h.x,h.y,h.z].every(Number.isFinite) &&
+          Math.abs(h.x) <= 25 && h.y >= -1 && h.y <= 8 && Math.abs(h.z) <= 25 &&
+          Math.hypot(h.x-x,h.y-y,h.z-z) <= 3.2
+        );
+        player.handPositions = validHands ? parsedHands : null;
+      } else {
+        player.handPositions = null;
+      }
       broadcast(room, "positions", { players: [...room.players.values()].map(p => ({
-        id:p.id, x:p.position.x, y:p.position.y, z:p.position.z, selectedMonster:p.profile.selectedMonster,
+        id:p.id, x:p.position.x, y:p.position.y, z:p.position.z, yaw:p.yaw,
+        hands:p.handPositions, selectedMonster:p.profile.selectedMonster,
         role:p.role, health:p.health, alive:p.alive, parts:{...p.parts}, level:p.profile.level
       })) });
     } else if (msg.type === "attack") {
