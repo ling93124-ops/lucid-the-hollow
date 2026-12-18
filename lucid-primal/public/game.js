@@ -53,7 +53,7 @@ let computerStatusMessage='';
 let hatchAssembly=null,hatchPanelPivot=null,hatchLabel=null,hatchOpen=false,industrialDoors=[];
 const HATCH={x:0,z:-5.72,halfWidth:1.18,halfDepth:1.08};
 const UNDERGROUND_FLOOR=-6.15;
-const PORTAL_DESTINATIONS=[{title:'THE SHOP',page:'shop',x:-9,z:-12,color:0xc8ff75},{title:'THE CAVES',page:'caves',x:9,z:-12,color:0x83baff},{title:'PLAY',page:'play',x:0,z:-16,color:0xd9a6ff}];
+const PORTAL_DESTINATIONS=[{title:'THE SHOP',page:'shop',x:-9,z:-12,color:0xc8ff75},{title:'CAVE SUPPLIES',page:'caves',x:9,z:-12,color:0x83baff},{title:'PLAY',page:'play',x:0,z:-16,color:0xd9a6ff}];
 let mansionLights=[],mansionAmbientLight=null,mansionMoonLight=null;
 let tutorialActive=false,tutorialStep=0,tutorialTime=0,tutorialStageTime=0,tutorialStartPosition=new THREE.Vector3();
 let tutorialHud=null,tutorialHudTimer=0,tutorialSawWallPush=false;
@@ -556,7 +556,7 @@ function makeUndergroundIndustrialLobby(){
  // Outer walls and open archways linking each sector to the central atrium.
  wall(-38,-26.75,.55,wallH,34.5);wall(-38,13.75,.55,wallH,36.5);
  wall(38,-26.75,.55,wallH,34.5);wall(38,13.75,.55,wallH,36.5);
- wall(-66,-7,.55,wallH,50);wall(66,-7,.55,wallH,50);
+ wall(-66,-7,.55,wallH,50);wall(66,-12.4375,.55,wallH,39.125);wall(66,13.9375,.55,wallH,8.125);
  wall(-52,-32,28,wallH,.55);wall(-52,18,28,wallH,.55);
  wall(52,-32,28,wallH,.55);wall(52,18,28,wallH,.55);
 
@@ -609,6 +609,7 @@ function makeUndergroundIndustrialLobby(){
  makeIndustrialDoor(3,38,-7,1,'Research');
  gate(4,0,-44,7.8,'Security / Power',1);
  gate(5,0,32,7.8,'Medical / Testing',-1);
+ makeIndustrialDoor(6,66,8.5,1,'Cave Transit');
 
  // WEST: specimen containment. Four sealed glass bays with warning lamps and tanks.
  sign('SECTOR 01 · CONTAINMENT','AUTHORIZED PERSONNEL ONLY',-52,-1.85,-31,0,5.5);
@@ -657,6 +658,80 @@ function makeUndergroundIndustrialLobby(){
    led.position.set(x-.26,floorY+.55+row*.43,z-1.22);scene.add(led);
   }
  }
+
+
+ // SECTOR 05: a dedicated route from the facility into the caves.
+ sign('SECTOR 05 · CAVE TRANSIT','DIRECT ACCESS · CRYSTAL CAVERNS',52,floorY+4.45,16.15,Math.PI,6.6);
+ strip(54,8.5,22,.22,0x55c9d8);
+ for(const z of [6.8,10.2]){
+  industrialBox(null,62.2,floorY+1.85,z,.42,3.7,.42,0x354447,.72,.42,false);
+  const beacon=new THREE.PointLight(0x55dce8,.72,7,2);
+  beacon.position.set(62.2,floorY+3.45,z);scene.add(beacon);
+ }
+ sign('CAVE AIRLOCK','OPEN THE DOOR TO ENTER',62.8,floorY+4.2,12.95,Math.PI/2,4.4);
+
+ const makeCaveFloor=(x,z,w,d,color)=>{
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({color,roughness:.98,metalness:.02}));
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(x,floorY+.006,z);mesh.receiveShadow=true;scene.add(mesh);
+  mesh.userData.movementSurface=true;colliders.push(mesh);return mesh;
+ };
+ makeCaveFloor(78.5,8.5,25,8,0x303638);
+ makeCaveFloor(111.5,8.5,43,34,0x272d2e);
+
+ // Reinforced transit tunnel. The route stays open from the airlock into the cavern.
+ industrialBox(null,78.5,wallY,4.25,25,wallH,.55,0x343d3f,.18,.94,true);
+ industrialBox(null,78.5,wallY,12.75,25,wallH,.55,0x343d3f,.18,.94,true);
+ industrialBox(null,78.5,ceilingY,8.5,25,.34,8.9,0x20292b,.42,.7,false);
+ for(const x of [70,77,84,89]){
+  industrialBox(null,x,floorY+3.5,8.5,.28,.22,8.7,0x647171,.72,.42,false);
+  for(const z of [4.3,12.7])industrialBox(null,x,floorY+1.8,z,.2,3.6,.2,0x657270,.7,.42,false);
+ }
+ const tunnelLight=new THREE.PointLight(0x63dce8,1.35,20,2);
+ tunnelLight.position.set(82,floorY+3.5,8.5);scene.add(tunnelLight);
+
+ // Crystal cavern chamber beyond the tunnel.
+ industrialBox(null,111.5,wallY,-8.8,43,wallH,.8,0x303637,.04,.98,true);
+ industrialBox(null,111.5,wallY,25.8,43,wallH,.8,0x303637,.04,.98,true);
+ industrialBox(null,133,wallY,8.5,.8,wallH,34,0x303637,.04,.98,true);
+ industrialBox(null,111.5,ceilingY,8.5,43,.42,34,0x202728,.08,.98,false);
+ sign('CRYSTAL CAVERNS','MAIN CAVE NETWORK · EXPLORE',111.5,floorY+4.45,24.9,Math.PI,6.2);
+
+ const caveRockMat=new THREE.MeshStandardMaterial({color:0x343b3c,roughness:1});
+ const caveCrystalMats=[
+  new THREE.MeshStandardMaterial({color:0x43c9da,emissive:0x116c83,emissiveIntensity:.8,metalness:.18,roughness:.24}),
+  new THREE.MeshStandardMaterial({color:0x9a7aff,emissive:0x4a2ca1,emissiveIntensity:.7,metalness:.12,roughness:.25})
+ ];
+ const caveRock=(x,y,z,sx,sy,sz,solid=true)=>{
+  const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),caveRockMat);
+  mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+  if(solid)colliders.push(mesh);return mesh;
+ };
+ // Uneven rock shoulders frame the chamber without blocking the main walking path.
+ for(const x of [94,101,109,117,125,130]){
+  caveRock(x,floorY+1.3,-6.8,2.1,2.5,1.8);
+  caveRock(x+1.8,floorY+1.0,23.2,2.2,2.0,2.0);
+ }
+ const spikeXs=[98,108,119,128],spikeZs=[-2,18,-5,19],baseZs=[19,-4,20,-3];
+ for(let i=0;i<spikeXs.length;i++){
+  const stalactite=new THREE.Mesh(new THREE.ConeGeometry(.72,2.35,7),caveRockMat);
+  stalactite.position.set(spikeXs[i],ceilingY-1.42,spikeZs[i]);
+  stalactite.rotation.z=Math.PI;stalactite.castShadow=true;scene.add(stalactite);
+  const stalagmite=new THREE.Mesh(new THREE.ConeGeometry(.62,1.65,7),caveRockMat);
+  stalagmite.position.set(spikeXs[i]+2,floorY+.83,baseZs[i]);
+  stalagmite.castShadow=true;scene.add(stalagmite);colliders.push(stalagmite);
+ }
+ for(let i=0;i<8;i++){
+  const x=97+(i%4)*9.1,z=i<4?-4.1:21.1;
+  const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.72,0),caveCrystalMats[i%2]);
+  gem.position.set(x,floorY+1.45+(i%3)*.25,z);
+  gem.scale.set(.72,2.15,.72);gem.rotation.z=(i%2?.18:-.14);gem.castShadow=true;scene.add(gem);
+  const glow=new THREE.PointLight(i%2?0xa78cff:0x48d5e5,.82,8,2);
+  glow.position.set(x,floorY+2.1,z);scene.add(glow);
+ }
+ const cavernGlow=new THREE.PointLight(0x4bbed7,1.9,32,2);
+ cavernGlow.position.set(109,floorY+3.5,8.5);scene.add(cavernGlow);
+ const deepGlow=new THREE.PointLight(0x9274ff,1.25,24,2);
+ deepGlow.position.set(125,floorY+2.8,8.5);scene.add(deepGlow);
 
  // NORTH-WEST: security observation and surveillance control.
  sign('SECURITY CONTROL','CAMERAS / ACCESS / INCIDENT LOG',-20,-1.85,-69,0,5.6);
@@ -1594,25 +1669,29 @@ function handPushAndPhysics(dt){
  velocity.y-=9.81*dt;
  const previousX=rig.position.x;
  rig.position.addScaledVector(velocity,dt);
- if(rig.position.x<-19.5){rig.position.x=-19.5;velocity.x=Math.max(0,velocity.x)}
- if(rig.position.x>19.5){rig.position.x=19.5;velocity.x=Math.min(0,velocity.x)}
- if(rig.position.z<-19.5){rig.position.z=-19.5;velocity.z=Math.max(0,velocity.z)}
- if(rig.position.z>19.5){rig.position.z=19.5;velocity.z=Math.min(0,velocity.z)}
- // Closed storage doors block the player at the doorway; opening the panel makes the passage traversable.
+ const insideShaft=Math.abs(rig.position.x-HATCH.x)<HATCH.halfWidth&&Math.abs(rig.position.z-HATCH.z)<HATCH.halfDepth;
+ const belowGround=rig.position.y<-.35;
+ const undergroundTraversal=belowGround||(hatchOpen&&insideShaft);
+ if(!undergroundTraversal){
+  if(rig.position.x<-19.5){rig.position.x=-19.5;velocity.x=Math.max(0,velocity.x)}
+  if(rig.position.x>19.5){rig.position.x=19.5;velocity.x=Math.min(0,velocity.x)}
+  if(rig.position.z<-19.5){rig.position.z=-19.5;velocity.z=Math.max(0,velocity.z)}
+  if(rig.position.z>19.5){rig.position.z=19.5;velocity.z=Math.min(0,velocity.z)}
+ }
+ // Closed airlocks block passage; opening a door makes the corridor traversable.
  industrialDoors.forEach(door=>{
   if(Math.abs(door.angle)>.82||Math.abs(rig.position.z-door.z)>1.42)return;
   if((previousX-door.x)*(rig.position.x-door.x)<=0&&Math.abs(previousX-door.x)>.001){
    rig.position.x=previousX>door.x?door.x+.46:door.x-.46;velocity.x=0;
   }
  });
- const insideShaft=Math.abs(rig.position.x-HATCH.x)<HATCH.halfWidth&&Math.abs(rig.position.z-HATCH.z)<HATCH.halfDepth;
- const belowGround=rig.position.y<-.35;
- if(belowGround|| (hatchOpen&&insideShaft)){
+ if(undergroundTraversal){
   if(belowGround&&rig.position.y>-.48&&!(hatchOpen&&insideShaft)){rig.position.y=-.48;velocity.y=Math.min(0,velocity.y)}
   if(rig.position.y<=UNDERGROUND_FLOOR){rig.position.y=UNDERGROUND_FLOOR;if(velocity.y<0)velocity.y=0;grounded=true;const drag=Math.exp(-2.2*dt);velocity.x*=drag;velocity.z*=drag}
   else grounded=false;
-  rig.position.x=THREE.MathUtils.clamp(rig.position.x,-16.3,16.3);
-  rig.position.z=THREE.MathUtils.clamp(rig.position.z,-22.0,9.0);
+  // Covers every facility wing and the new cave chamber, but keeps players inside the geometry.
+  rig.position.x=THREE.MathUtils.clamp(rig.position.x,-64.5,131.4);
+  rig.position.z=THREE.MathUtils.clamp(rig.position.z,-68.5,58.5);
  }else if(rig.position.y<=0){
   rig.position.y=0;if(velocity.y<0)velocity.y=0;grounded=true;
   const groundDrag=Math.exp(-2.2*dt);velocity.x*=groundDrag;velocity.z*=groundDrag;
