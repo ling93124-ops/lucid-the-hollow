@@ -153,30 +153,128 @@ function makeArena(){
  const sun=new THREE.DirectionalLight(0xfff1d2,2.3);sun.position.set(-8,18,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({color:0x496b43,roughness:1}));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=-.04;scene.add(floor);
- // The arena floor is a real locomotion surface, not just a visual plane.
  floor.userData.movementSurface=true;colliders.push(floor);
- // Fixed arena boundaries and chunky climbable platforms; no decorative floating geometry.
  addBox(0,2,-22,46,4,1,0x394b35);addBox(0,2,22,46,4,1,0x394b35);
  addBox(-22,2,0,1,4,44,0x394b35);addBox(22,2,0,1,4,44,0x394b35);
  addBox(-7,.65,-5,4,1.3,4,0x7d6544);addBox(7,1.05,-9,4,2.1,4,0x786044);
  addBox(0,2.0,-14,7,.8,3,0x566d48);addBox(-12,1.5,7,3,3,3,0x6a5941);
  addBox(12,1.1,8,4,2.2,4,0x6a5941);addBox(0,.35,9,6,.7,3,0x7d6544);
  [[-17,-15],[-15,14],[16,-14],[17,15],[-3,-18],[4,17]].forEach(p=>addTree(p[0],p[1],1.2));
- const board=new THREE.Mesh(new THREE.PlaneGeometry(5.2,3.3),new THREE.MeshBasicMaterial({map:makeTextTexture(['LUCID: PRIMAL','VOTING BOARD','Mode + map voting is live','Use the launcher to create/join a room','Ground and platforms are hand-push surfaces. Push down to jump.']),side:THREE.DoubleSide}));
- board.position.set(0,3.5,-7);scene.add(board);
- // Visible, fixed ground markers help players judge their height.
+ addComputer();
+ addLobbyDestinations();
  addHorrorDecals();
  const ring=new THREE.Mesh(new THREE.RingGeometry(1.2,1.28,48),new THREE.MeshBasicMaterial({color:0xc8ff75,side:THREE.DoubleSide}));
  ring.rotation.x=-Math.PI/2;ring.position.y=.015;scene.add(ring);
- createVotingTargets();
 }
-function createVotingTargets(){
- const addTarget=(label,x,y,kind,value,w=1.05)=>{
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,.42),new THREE.MeshBasicMaterial({map:makeTextTexture([label],512,180),side:THREE.DoubleSide}));
-  mesh.position.set(x,y,-6.72);mesh.userData={kind,value};scene.add(mesh);boardTargets.push(mesh);
- };
- MODES.forEach((item,i)=>addTarget(item[0],-1.85+(i%4)*1.23,3.15-Math.floor(i/4)*.58,'mode',item[1],1.12));
- MAPS.forEach((item,i)=>addTarget(item.replace('Overgrown ','').replace('Crystal ','').replace('Abandoned ',''),-1.9+i*.95,1.95,'map',item,.88));
+function addComputerTarget(mesh,action,dynamic=false){
+ mesh.userData.action=action;scene.add(mesh);computerTargets.push(mesh);
+ if(dynamic)computerDynamicTargets.push(mesh);
+ return mesh;
+}
+const computerDynamicTargets=[];
+function clearComputerDynamicTargets(){
+ for(const mesh of computerDynamicTargets){scene.remove(mesh);mesh.geometry?.dispose();mesh.material?.map?.dispose();mesh.material?.dispose()}
+ computerDynamicTargets.length=0;
+ for(let i=computerTargets.length-1;i>=0;i--)if(computerTargets[i].userData.dynamic){computerTargets.splice(i,1)}
+}
+function makeComputerButton(label,x,y,w,action){
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,.34),new THREE.MeshBasicMaterial({map:makeTextTexture([label],512,180),side:THREE.DoubleSide}));
+ mesh.position.set(x,y,-5.49);mesh.userData.dynamic=true;
+ return addComputerTarget(mesh,action,true);
+}
+function makeComputer(){
+ // A compact physical terminal with a screen, stand, desk and a tactile three-key keyboard.
+ const deskTop=new THREE.Mesh(new THREE.BoxGeometry(3.55,.16,1.25),new THREE.MeshStandardMaterial({color:0x343d3a,metalness:.25,roughness:.7}));
+ deskTop.position.set(0,1.05,-5.2);deskTop.castShadow=true;scene.add(deskTop);
+ const stem=new THREE.Mesh(new THREE.BoxGeometry(.22,.85,.22),new THREE.MeshStandardMaterial({color:0x5d6862,metalness:.5,roughness:.4}));
+ stem.position.set(0,1.55,-5.72);scene.add(stem);
+ const frame=new THREE.Mesh(new THREE.BoxGeometry(3.25,2.12,.2),new THREE.MeshStandardMaterial({color:0x1b2521,metalness:.4,roughness:.4}));
+ frame.position.set(0,2.48,-5.72);frame.castShadow=true;scene.add(frame);
+ computerScreen=new THREE.Mesh(new THREE.PlaneGeometry(3.02,1.88),new THREE.MeshBasicMaterial({map:makeTextTexture(['LUCID TERMINAL','Choose a section','PLAY · SHOP · CAVES']),side:THREE.DoubleSide}));
+ computerScreen.position.set(0,2.48,-5.605);scene.add(computerScreen);
+ // The three screen tabs are physical, controller-clickable buttons.
+ [['PLAY',-.95,'play'],['SHOP',0,'shop'],['CAVES',.95,'caves']].forEach(([label,x,page])=>{
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.82,.3),new THREE.MeshBasicMaterial({map:makeTextTexture([label],384,160),side:THREE.DoubleSide}));
+  mesh.position.set(x,3.28,-5.585);addComputerTarget(mesh,{type:'page',page});
+ });
+ // Physical keyboard keys mirror the three screen sections.
+ const keys=[['1 · PLAY',-.82,'play'],['2 · SHOP',0,'shop'],['3 · CAVES',.82,'caves']];
+ keys.forEach(([label,x,page])=>{
+  const key=new THREE.Mesh(new THREE.BoxGeometry(.68,.1,.42),new THREE.MeshStandardMaterial({color:0x56635d,metalness:.2,roughness:.55}));
+  key.position.set(x,1.18,-4.95);key.castShadow=true;scene.add(key);
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(.58,.31),new THREE.MeshBasicMaterial({map:makeTextTexture([label],384,160),side:THREE.DoubleSide}));
+  top.rotation.x=-Math.PI/2;top.position.set(x,1.235,-4.95);
+  addComputerTarget(top,{type:'page',page});
+ });
+ updateComputerScreen();
+}
+function addLobbyDestinations(){
+ for(const dest of PORTAL_DESTINATIONS){
+  const postMat=new THREE.MeshStandardMaterial({color:0x46534a,roughness:.9});
+  const left=new THREE.Mesh(new THREE.BoxGeometry(.28,4,.35),postMat);left.position.set(dest.x-1.42,2,dest.z);scene.add(left);
+  const right=left.clone();right.position.x=dest.x+1.42;scene.add(right);
+  const lintel=new THREE.Mesh(new THREE.BoxGeometry(3.1,.3,.38),postMat);lintel.position.set(dest.x,4,dest.z);scene.add(lintel);
+  const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.5,3.55),new THREE.MeshBasicMaterial({color:dest.color,transparent:true,opacity:.22,side:THREE.DoubleSide}));
+  glow.position.set(dest.x,1.93,dest.z+.02);scene.add(glow);
+  const label=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.62),new THREE.MeshBasicMaterial({map:makeTextTexture([dest.title,'ENTER WITH CONTROLLER'],512,180),side:THREE.DoubleSide}));
+  label.position.set(dest.x,4.52,dest.z+.04);scene.add(label);
+  const trigger=new THREE.Mesh(new THREE.PlaneGeometry(2.35,3.4),new THREE.MeshBasicMaterial({map:makeTextTexture([dest.title,'OPEN SECTION'],512,220),transparent:true,opacity:.9,side:THREE.DoubleSide}));
+  trigger.position.set(dest.x,1.93,dest.z-.01);
+  addComputerTarget(trigger,{type:'page',page:dest.page});
+ }
+}
+function updateComputerScreen(){
+ if(!computerScreen)return;
+ clearComputerDynamicTargets();
+ const me=getLocalPlayerState();
+ const balance='LC '+(profile.lucidCoins||0)+'  HC '+(profile.hollowCoins||0)+'  LD '+(profile.lucidDiamonds||0);
+ let lines=['LUCID TERMINAL',balance,'ROOM '+(room?.code||'SOLO')+' · '+(room?.players?.length||1)+'/12'];
+ if(computerPage==='play'){
+  lines.push('MODE: '+mode.toUpperCase(),'MAP: '+map,'Choose a mode and map, then submit your vote.');
+  makeComputerButton('NEXT MODE',-.92,2.45,1.0,{type:'nextMode'});
+  makeComputerButton('NEXT MAP',0,2.45,1.0,{type:'nextMap'});
+  makeComputerButton('SUBMIT VOTE',.92,2.45,1.0,{type:'vote'});
+ }else if(computerPage==='shop'){
+  lines.push('COSMETICS · OWNED ITEMS EQUIP FREE','Tap a cosmetic to buy or equip it.');
+  COSMETICS.forEach((item,i)=>{
+   const x=-1.05+(i%3)*1.05,y=2.3-Math.floor(i/3)*.52;
+   const owned=(profile.ownedCosmetics||['classic']).includes(item.id);
+   makeComputerButton((owned?'EQUIP ':'BUY ')+item.name.toUpperCase()+' '+(owned?'':item.price),x,y,.98,{type:'cosmetic',id:item.id});
+  });
+  const equipped=COSMETICS.find(c=>c.id===profile.equippedCosmetic);
+  if(equipped)lines.push('EQUIPPED: '+equipped.name);
+ }else{
+  lines.push('CAVE SUPPLIES · BUY WITH YOUR COINS','Supplies are added to your cave backpack.');
+  CAVE_SUPPLIES.forEach((item,i)=>{
+   const x=-1.05+(i%3)*1.05,y=2.3-Math.floor(i/3)*.52;
+   const count=profile.caveItems?.[item.id]||0;
+   makeComputerButton(item.name.toUpperCase()+' '+item.price+' · OWN '+count,x,y,.98,{type:'caveItem',id:item.id});
+  });
+  lines.push('OWNED: '+CAVE_SUPPLIES.reduce((sum,item)=>sum+(profile.caveItems?.[item.id]||0),0)+' SUPPLIES');
+ }
+ const old=computerScreen.material.map;
+ computerScreen.material.map=makeTextTexture(lines);computerScreen.material.needsUpdate=true;old?.dispose();
+}
+function openComputerPage(page){
+ computerPage=['play','shop','caves'].includes(page)?page:'play';
+ updateComputerScreen();
+}
+function syncProfile(){
+ saveProfile();send('profile',{profile});updateComputerScreen();syncLocalAvatar();
+}
+function purchaseCosmetic(id){
+ const item=COSMETICS.find(x=>x.id===id);if(!item)return;
+ profile.ownedCosmetics=profile.ownedCosmetics||['classic'];
+ if(profile.ownedCosmetics.includes(id)){profile.equippedCosmetic=id;syncProfile();status(item.name+' equipped!');return}
+ if((profile[item.currency]||0)<item.price){status('Not enough '+item.currency+' for '+item.name+'.');return}
+ profile[item.currency]-=item.price;profile.ownedCosmetics.push(id);profile.equippedCosmetic=id;
+ syncProfile();status('Purchased '+item.name+'!');
+}
+function purchaseCaveItem(id){
+ const item=CAVE_SUPPLIES.find(x=>x.id===id);if(!item)return;
+ if((profile[item.currency]||0)<item.price){status('Not enough '+item.currency+' for '+item.name+'.');return}
+ profile[item.currency]-=item.price;profile.caveItems=profile.caveItems||{};profile.caveItems[id]=(profile.caveItems[id]||0)+1;
+ syncProfile();status('Bought '+item.name+'. Owned: '+profile.caveItems[id]);
 }
 function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
  const info=monsterIndex>=0?MONSTERS[monsterIndex]:null;
