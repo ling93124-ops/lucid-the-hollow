@@ -376,7 +376,7 @@ function updateBoard(){
 }
 function setupControllers(){
  for(let i=0;i<2;i++){
-  const c=renderer.xr.getController(i);c.userData.index=i;scene.add(c);
+  const c=renderer.xr.getController(i);c.userData.index=i;rig.add(c);
   const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),new THREE.MeshStandardMaterial({color:0xc8ff75,roughness:.5}));
   c.add(hand);hands.push(c);
  }
