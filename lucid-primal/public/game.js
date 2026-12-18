@@ -448,75 +448,292 @@ function makeVotingBoard(title,x,y,z,rotationY,entries){
 }
 function makeUndergroundIndustrialLobby(){
  lobbyGroup.position.y=UNDERGROUND_FLOOR;
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(34,32),new THREE.MeshStandardMaterial({color:0x3c4142,roughness:.92}));
- floor.rotation.x=-Math.PI/2;floor.position.set(0,UNDERGROUND_FLOOR,-6.5);floor.receiveShadow=true;scene.add(floor);floor.userData.movementSurface=true;colliders.push(floor);
- // Heavy concrete bunker shell below the mansion.
- industrialBox(null,0,UNDERGROUND_FLOOR+2.9,-22.5,34,5.8,.55,0x424748,.06,.95,true);
- industrialBox(null,0,UNDERGROUND_FLOOR+2.9,9.5,34,5.8,.55,0x424748,.06,.95,true);
- industrialBox(null,-17,UNDERGROUND_FLOOR+2.9,-6.5,.55,5.8,32,0x424748,.06,.95,true);
- industrialBox(null,17,UNDERGROUND_FLOOR+2.9,-6.5,.55,5.8,32,0x424748,.06,.95,true);
- // Concrete ceiling tiles leave a real vertical opening above the hatch shaft.
- const hx=1.42,z0=HATCH.z-1.22,z1=HATCH.z+1.22;
- const ceilingTiles=[
-  [0,(-22.5+z0)/2,34,z0+22.5],[0,(z1+9.5)/2,34,9.5-z1],
-  [(-17-hx)/2,HATCH.z,17-hx,z1-z0],[(hx+17)/2,HATCH.z,17-hx,z1-z0]
+
+ const floorY=UNDERGROUND_FLOOR+.015;
+ const wallY=UNDERGROUND_FLOOR+2.86;
+ const wallH=5.72;
+ const ceilingY=UNDERGROUND_FLOOR+5.72;
+ const concrete=0x42494a, darkConcrete=0x252d2f, steel=0x303a3c;
+ const hazard=0xd6ac32;
+ const glassMat=new THREE.MeshStandardMaterial({color:0x9bd5d8,metalness:.28,roughness:.16,transparent:true,opacity:.28,side:THREE.DoubleSide});
+ const darkGlass=new THREE.MeshStandardMaterial({color:0x14292c,metalness:.3,roughness:.18,transparent:true,opacity:.68,side:THREE.DoubleSide});
+ const glowCyan=new THREE.MeshStandardMaterial({color:0x69d8df,emissive:0x1e8490,emissiveIntensity:1.25,metalness:.25,roughness:.28});
+ const glowRed=new THREE.MeshStandardMaterial({color:0xd54d3d,emissive:0x9c1c12,emissiveIntensity:1.0,roughness:.4});
+ const trimMat=new THREE.MeshStandardMaterial({color:0x77817e,metalness:.72,roughness:.42});
+ const labelMat=(lines,w=2.8,h=.8)=>new THREE.MeshBasicMaterial({map:makeTextTexture(lines,512,180),side:THREE.DoubleSide});
+
+ // The new underground complex is a connected, multi-wing facility rather than
+ // one small bunker room. All floors are real locomotion surfaces.
+ const makeFloor=(x,z,w,d,color=0x353c3d)=>{
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({color,roughness:.94,metalness:.08}));
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(x,floorY,z);mesh.receiveShadow=true;scene.add(mesh);
+  mesh.userData.movementSurface=true;colliders.push(mesh);
+  return mesh;
+ };
+ const wall=(x,z,w,h,d,color=concrete,metal=.08,rough=.92,solid=true)=>{
+  return industrialBox(null,x,wallY,z,w,h,d,color,metal,rough,solid);
+ };
+ const ceiling=(x,z,w,d)=>{
+  industrialBox(null,x,ceilingY,z,w,.28,d,0x293133,.28,.78,false);
+ };
+ const strip=(x,z,w,d,color=hazard)=>{
+  const mesh=industrialBox(null,x,floorY+.035,z,w,.055,d,color,.12,.62,false);
+  return mesh;
+ };
+ const sign=(title,subtitle,x,y,z,rotationY=0,width=3.8)=>{
+  const backing=new THREE.Mesh(new THREE.BoxGeometry(width,.94,.13),new THREE.MeshStandardMaterial({color:0x11191b,metalness:.5,roughness:.58}));
+  backing.position.set(x,y,z);backing.rotation.y=rotationY;scene.add(backing);
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(width-.18,.76),labelMat([title,subtitle],width,.76));
+  face.position.set(x,y,z+(rotationY===Math.PI?-.075:.075));face.rotation.y=rotationY;scene.add(face);
+  return face;
+ };
+ const lamp=(x,z,color=0xd7e6e5,intensity=1.25,range=18)=>{
+  const panel=industrialBox(null,x,ceilingY-.17,z,2.7,.08,.75,0xe3eeee,.08,.26,false);
+  panel.material.emissive=new THREE.Color(color);panel.material.emissiveIntensity=.9;
+  const light=new THREE.PointLight(color,intensity,range,2);light.position.set(x,ceilingY-.55,z);scene.add(light);
+  return light;
+ };
+ const pipe=(x,y,z,length,axis='z',radius=.12,color=0x5d6969)=>{
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,length,10),new THREE.MeshStandardMaterial({color,metalness:.72,roughness:.42}));
+  if(axis==='x')mesh.rotation.z=Math.PI/2;
+  if(axis==='z')mesh.rotation.x=Math.PI/2;
+  mesh.position.set(x,y,z);mesh.castShadow=true;scene.add(mesh);
+  return mesh;
+ };
+ const screen=(x,y,z,rotationY=0,lines=['FACILITY MONITOR','SYSTEM ONLINE'])=>{
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.12,.12),new THREE.MeshStandardMaterial({color:0x101718,metalness:.55,roughness:.35}));
+  frame.position.set(x,y,z);frame.rotation.y=rotationY;scene.add(frame);
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.52,.94),new THREE.MeshBasicMaterial({map:makeTextTexture(lines,384,220),side:THREE.DoubleSide}));
+  face.position.set(x,y,z+(rotationY===Math.PI?-.07:.07));face.rotation.y=rotationY;scene.add(face);
+  return frame;
+ };
+ const gate=(index,x,z,width,name,side=1)=>{
+  const height=3.65, hinge=new THREE.Group();
+  hinge.position.set(x-width/2,floorY,z);scene.add(hinge);
+  const panel=new THREE.Mesh(new THREE.BoxGeometry(width-.12,height,.2),new THREE.MeshStandardMaterial({color:0x323d3e,metalness:.68,roughness:.48}));
+  panel.position.set((width-.12)/2,height/2,0);panel.castShadow=true;hinge.add(panel);colliders.push(panel);
+  const yellow=new THREE.Mesh(new THREE.BoxGeometry(width-.25,.2,.23),new THREE.MeshStandardMaterial({color:hazard,metalness:.18,roughness:.68}));
+  yellow.position.set((width-.12)/2,1.15,0);hinge.add(yellow);
+  const glass=new THREE.Mesh(new THREE.BoxGeometry(width*.42,.62,.035),darkGlass);
+  glass.position.set((width-.12)/2,2.55,.115);hinge.add(glass);
+  const target=new THREE.Mesh(new THREE.PlaneGeometry(.82,.48),new THREE.MeshBasicMaterial({map:makeTextTexture(['OPEN',name.toUpperCase()],256,160),side:THREE.DoubleSide}));
+  target.position.set(x+width/2+.72,floorY+1.38,z+.2);
+  target.userData.action={type:'doorToggle',index};scene.add(target);computerTargets.push(target);
+  industrialDoors.push({name,x,z,side,pivot:hinge,open:false,angle:0,target});
+ };
+ const tank=(x,z,scale=1,color=0x65dbe5)=>{
+  const base=industrialBox(null,x,floorY+.22,z,2.15,.42,2.15,0x303a3c,.58,.48,false);
+  const tube=new THREE.Mesh(new THREE.CylinderGeometry(.76*scale,.76*scale,3.25*scale,20,1,true),glassMat);
+  tube.position.set(x,floorY+1.95*scale,z);scene.add(tube);
+  const core=new THREE.Mesh(new THREE.CylinderGeometry(.48*scale,.58*scale,2.5*scale,16),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.42,transparent:true,opacity:.82,roughness:.28}));
+  core.position.set(x,floorY+1.92*scale,z);scene.add(core);
+  for(const yy of [floorY+.46,floorY+3.46*scale]){
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(.78*scale,.075,8,24),trimMat);ring.rotation.x=Math.PI/2;ring.position.set(x,yy,z);scene.add(ring);
+  }
+  const lampLight=new THREE.PointLight(color,.55,5,2);lampLight.position.set(x,floorY+2.1*scale,z);scene.add(lampLight);
+  return base;
+ };
+ const consoleDesk=(x,z,rotationY=0)=>{
+  const g=new THREE.Group();g.position.set(x,floorY,z);g.rotation.y=rotationY;scene.add(g);
+  industrialBox(g,0,1.05,0,3.7,.2,1.15,0x333e40,.55,.48,false);
+  for(const dx of [-1.55,1.55])industrialBox(g,dx,.5,0,.14,1,.14,0x1d2729,.65,.42,false);
+  for(let i=0;i<3;i++){
+   const mon=new THREE.Mesh(new THREE.BoxGeometry(.92,.66,.12),new THREE.MeshStandardMaterial({color:0x101719,metalness:.6,roughness:.32}));
+   mon.position.set(-1.05+i*1.05,1.68,-.34);g.add(mon);
+   const face=new THREE.Mesh(new THREE.PlaneGeometry(.8,.52),new THREE.MeshBasicMaterial({map:makeTextTexture(['CAM 0'+(i+1),'LIVE FEED'],256,144),side:THREE.DoubleSide}));
+   face.position.set(-1.05+i*1.05,1.68,-.27);g.add(face);
+  }
+  return g;
+ };
+
+ // Main atrium: roughly twice the footprint of the old room, with four connected wings.
+ makeFloor(0,-6,76,76,0x394142);
+ makeFloor(-52,-7,28,50,0x30393a);
+ makeFloor(52,-7,28,50,0x30393a);
+ makeFloor(0,-57,76,26,0x30383a);
+ makeFloor(0,46,76,28,0x333b3d);
+
+ // Outer walls and open archways linking each sector to the central atrium.
+ wall(-38,-26.75,.55,wallH,34.5);wall(-38,13.75,.55,wallH,36.5);
+ wall(38,-26.75,.55,wallH,34.5);wall(38,13.75,.55,wallH,36.5);
+ wall(-66,-7,.55,wallH,50);wall(66,-7,.55,wallH,50);
+ wall(-52,-32,28,wallH,.55);wall(-52,18,28,wallH,.55);
+ wall(52,-32,28,wallH,.55);wall(52,18,28,wallH,.55);
+
+ // North security/power sector, joined through one wide airlock.
+ wall(-21,-44,34,wallH,.55);wall(21,-44,34,wallH,.55);
+ wall(-38,-57,.55,wallH,26);wall(38,-57,.55,wallH,26);wall(0,-70,76,wallH,.55);
+ // South medical/testing sector.
+ wall(-21,32,34,wallH,.55);wall(21,32,34,wallH,.55);
+ wall(-38,46,.55,wallH,28);wall(38,46,.55,wallH,28);wall(0,60,76,wallH,.55);
+
+ // Roof sections preserve the small shaft opening directly below the mansion hatch.
+ const hx=HATCH.halfWidth+.24,z0=HATCH.z-HATCH.halfDepth-.24,z1=HATCH.z+HATCH.halfDepth+.24;
+ const roofTiles=[
+  [0,(-44+z0)/2,76,z0+44],[0,(z1+32)/2,76,32-z1],
+  [(-38-hx)/2,HATCH.z,38-hx,z1-z0],[(hx+38)/2,HATCH.z,38-hx,z1-z0]
  ];
- ceilingTiles.forEach(([x,z,w,d])=>industrialBox(null,x,-.42,z,w,.3,d,0x303738,.18,.78,false));
- // Structural rails, square columns, ducts and bright rectangular ceiling luminaires.
- for(const x of [-8.8,0,8.8]){
-  industrialBox(null,x,-.78,-6.5,.2,.26,30,0x171f20,.58,.48,false);
-  for(const z of [-17,-10,-3,4]){
-   industrialBox(null,x,UNDERGROUND_FLOOR+2.75,z,.5,5.5,.5,0x252e2f,.4,.7,true);
-  }
+ roofTiles.forEach(([x,z,w,d])=>ceiling(x,z,w,d));
+ for(const [x,z,w,d] of [[-52,-7,28,50],[52,-7,28,50],[0,-57,76,26],[0,46,76,28]])ceiling(x,z,w,d);
+
+ // Heavy ceiling trusses, service ducts, cable trays and repeated industrial luminaires.
+ for(const z of [-38,-26,-14,-2,10,22]){
+  industrialBox(null,0,ceilingY-.52,z,74,.28,.32,0x20292b,.7,.42,false);
  }
- for(const z of [-17,-12,-7,-2,3]){
-  industrialBox(null,0,-.76,z,31,.18,.18,0x1a2324,.65,.5,false);
+ for(const x of [-32,-24,-16,16,24,32]){
+  industrialBox(null,x,ceilingY-.68,-6,.24,.24,72,0x1f292a,.65,.48,false);
  }
- for(const [x,z] of [[-7.5,-17],[0,-17],[7.5,-17],[-7.5,-7],[0,-7],[7.5,-7],[-7.5,3],[0,3],[7.5,3]]){
-  const lightPanel=industrialBox(null,x,-.23,z,2.7,.08,.82,0xdbe6e7,.15,.32,false);
-  lightPanel.material.emissive=new THREE.Color(0x9baeb0);lightPanel.material.emissiveIntensity=.85;
-  const light=new THREE.PointLight(0xdce9ee,1.5,12,2);light.position.set(x,-.72,z);scene.add(light);
+ for(const x of [-60,-48,48,60]){
+  pipe(x,ceilingY-.9,-7,46,'z',.16,x<0?0x647171:0x6a695d);
+  pipe(x,ceilingY-1.16,-7,46,'z',.085,0x283436);
  }
- // Main hall wall divisions and two side bays: the west bay becomes the cosmetic shop.
- for(const side of [-1,1]){
-  const x=side*9.5;
-  industrialBox(null,x,UNDERGROUND_FLOOR+2.75,-15.25,.32,5.5,13.5,0x555d5d,.05,.92,true);
-  industrialBox(null,x,UNDERGROUND_FLOOR+2.75,2,.32,5.5,15,0x555d5d,.05,.92,true);
-  for(const z of [-20,-3]){
-   industrialBox(null,side*13.2,UNDERGROUND_FLOOR+2.75,z,7,5.5,.3,0x4c5556,.04,.94,true);
-  }
-  industrialBox(null,side*13.2,UNDERGROUND_FLOOR+2.75,-11.5,7,5.5,.3,0x4c5556,.04,.94,true);
-  industrialBox(null,side*13.2,UNDERGROUND_FLOOR+2.75,-2.5,7,5.5,.3,0x4c5556,.04,.94,true);
+ pipe(-20,ceilingY-.8,-6,64,'x',.2,0x596566);
+ pipe(20,ceilingY-.8,-6,64,'x',.2,0x596566);
+ for(const [x,z] of [[-28,-33],[-10,-33],[10,-33],[28,-33],[-28,-7],[28,-7],[-28,20],[-10,20],[10,20],[28,20],[-27,-57],[27,-57],[-26,46],[26,46]]){
+  industrialBox(null,x,wallY,z,.55,wallH-.2,.55,0x293234,.42,.7,true);
+  lamp(x,z,0xd7e8e8,1.05,16);
  }
+ for(const [x,z] of [[-48,-25],[-48,-7],[-48,11],[48,-25],[48,-7],[48,11],[-20,-57],[20,-57],[-20,46],[20,46]]){
+  lamp(x,z,0xffc66b,.82,13);
+ }
+
+ // Central circulation lanes and warning markings.
+ for(const x of [-34,-30,30,34])strip(x,-6,.16,64,0xd1ad3c);
+ for(const z of [-40,-36,24,28])strip(0,z,68,.16,0xd1ad3c);
+ for(const z of [-25,-7,11])strip(-52,z,24,.12,0xb18f31),strip(52,z,24,.12,0xb18f31);
+
+ // Primary access gates: containment, research, security and medical wings.
  makeIndustrialDoor(0,-9.5,-7,-1,'Shop');
  makeIndustrialDoor(1,9.5,-7,1,'Storage');
- // West-side display cases; the east bay is an industrial storage room.
+ makeIndustrialDoor(2,-38,-7,-1,'Containment');
+ makeIndustrialDoor(3,38,-7,1,'Research');
+ gate(4,0,-44,7.8,'Security / Power',1);
+ gate(5,0,32,7.8,'Medical / Testing',-1);
+
+ // WEST: specimen containment. Four sealed glass bays with warning lamps and tanks.
+ sign('SECTOR 01 · CONTAINMENT','AUTHORIZED PERSONNEL ONLY',-52,-1.85,-31,0,5.5);
+ for(let i=0;i<4;i++){
+  const z=-23+i*12,x=-56.5;
+  industrialBox(null,x,floorY+.16,z,8,.28,8,0x222d2f,.55,.5,false);
+  industrialBox(null,x-4,floorY+1.9,z,.16,3.7,8,0x4b5757,.45,.55,false);
+  industrialBox(null,x+4,floorY+1.9,z,.16,3.7,8,0x4b5757,.45,.55,false);
+  industrialBox(null,x,floorY+3.78,z,8,.16,8,0x354143,.55,.48,false);
+  const pane=new THREE.Mesh(new THREE.BoxGeometry(.08,3.1,6.6),glassMat);pane.position.set(x+3.9,floorY+2,z);scene.add(pane);
+  industrialBox(null,x+3.98,floorY+2,z-.18,.06,3.25,.12,0xa0b0ad,.7,.35,false);
+  tank(x-1.1,z,.7,i%2?0xa9d5a1:0x8be4e9);
+  const warning=new THREE.PointLight(0xff493d,.7,7,2);warning.position.set(x+3.1,floorY+3.6,z-3);scene.add(warning);
+  sign('CELL 0'+(i+1),i%2?'OCCUPIED · SEALED':'STATUS · OBSERVATION',x,floorY+4.45,z+4.2,0,2.9);
+ }
+ // Containment corridor: overhead cages, numbered doors and reinforced supports.
+ for(const z of [-28,-16,-4,8,16]){
+  industrialBox(null,-64,floorY+1.65,z,.24,3.3,.24,0x687474,.72,.42,false);
+  industrialBox(null,-41,floorY+1.65,z,.24,3.3,.24,0x687474,.72,.42,false);
+ }
+ for(const z of [-25,-13,-1,11]){
+  industrialBox(null,-45,floorY+.08,z,.12,.08,7.8,hazard,.1,.7,false);
+ }
+
+ // EAST: research and analysis wing with work benches, monitors and specimen cylinders.
+ sign('SECTOR 02 · RESEARCH','BIOLOGY / MATERIALS / ANALYSIS',52,-1.85,-31,0,5.5);
+ for(let row=0;row<3;row++){
+  const z=-23+row*16;
+  for(let col=0;col<2;col++){
+   const x=44+col*13;
+   industrialBox(null,x,floorY+.88,z,4.6,.18,2.1,0x303a3d,.6,.46,false);
+   for(const dx of [-1.9,1.9])industrialBox(null,x+dx,floorY+.45,z,.13,.86,.13,0x222c2e,.6,.45,false);
+   const monitor=new THREE.Mesh(new THREE.BoxGeometry(1.12,.72,.12),new THREE.MeshStandardMaterial({color:0x11191b,metalness:.62,roughness:.34}));
+   monitor.position.set(x,floorY+1.45,z-.62);scene.add(monitor);
+   const display=new THREE.Mesh(new THREE.PlaneGeometry(.96,.55),new THREE.MeshBasicMaterial({map:makeTextTexture(['ANALYSIS','RUNNING…'],256,144),side:THREE.DoubleSide}));
+   display.position.set(x,floorY+1.45,z-.545);scene.add(display);
+  }
+  tank(60,z,.62,0x83d9ec);
+ }
+ // Research server racks with small status lights.
+ for(let i=0;i<5;i++){
+  const z=-24+i*9,x=63;
+  industrialBox(null,x,floorY+1.48,z,1.25,2.9,2.4,0x20292b,.68,.44,false);
+  for(let row=0;row<5;row++){
+   const led=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),row%2?glowCyan:glowRed);
+   led.position.set(x-.26,floorY+.55+row*.43,z-1.22);scene.add(led);
+  }
+ }
+
+ // NORTH-WEST: security observation and surveillance control.
+ sign('SECURITY CONTROL','CAMERAS / ACCESS / INCIDENT LOG',-20,-1.85,-69,0,5.6);
+ consoleDesk(-23,-53,0);consoleDesk(-12,-53,0);
+ for(let i=0;i<5;i++)screen(-29+i*5,-1.35,-69.55,0,['CAMERA 0'+(i+1),'SECTOR LIVE']);
+ for(const x of [-31,-25,-19,-13])industrialBox(null,x,floorY+1.55,-63,1.1,3.1,2.2,0x1e282a,.65,.42,false);
+ // NORTH-EAST: reactor/power control chamber.
+ sign('POWER CORE','REACTOR COOLING SYSTEM',20,-1.85,-69,0,5.3);
+ const reactor=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.6,5.1,28,1,true),darkGlass);
+ reactor.position.set(20,floorY+2.65,-57);scene.add(reactor);
+ const reactorCore=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.8,4.45,24),new THREE.MeshStandardMaterial({color:0x3eafc0,emissive:0x167b91,emissiveIntensity:.82,transparent:true,opacity:.88,roughness:.24}));
+ reactorCore.position.set(20,floorY+2.55,-57);scene.add(reactorCore);
+ for(const y of [floorY+.45,floorY+4.9]){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(3.55,.22,10,36),trimMat);ring.rotation.x=Math.PI/2;ring.position.set(20,y,-57);scene.add(ring);
+ }
+ for(let i=0;i<8;i++){
+  const a=i/8*Math.PI*2;
+  const x=20+Math.cos(a)*4.1,z=-57+Math.sin(a)*4.1;
+  industrialBox(null,x,floorY+2.6,z,.34,4.8,.34,0x465255,.7,.44,false);
+ }
+ const reactorLight=new THREE.PointLight(0x5bd9f1,2.1,22,2);reactorLight.position.set(20,floorY+2.8,-57);scene.add(reactorLight);
+ // Reactor conduits run back into the service wall.
+ for(const x of [13,16,24,27])pipe(x,floorY+4.9,-57,16,'x',.15,0x536263);
+ for(const z of [-65,-61,-53,-49])pipe(20,floorY+4.8,z,4,'y',.12,0x74817e);
+
+ // SOUTH-WEST: medical and recovery ward.
+ sign('SECTOR 03 · MEDICAL','RECOVERY / FIRST RESPONSE',-20,-1.85,59,0,5.5);
+ for(let i=0;i<4;i++){
+  const x=-29+(i%2)*12,z=39+Math.floor(i/2)*13;
+  industrialBox(null,x,floorY+.72,z,5.2,.22,2.2,0x929d9a,.28,.5,false);
+  industrialBox(null,x,floorY+1.15,z,4.6,.12,1.75,0xdce5df,.12,.38,false);
+  const capsule=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,2.3,18,1,true),glassMat);
+  capsule.rotation.z=Math.PI/2;capsule.position.set(x,floorY+1.95,z);scene.add(capsule);
+  const light=new THREE.PointLight(0x8edee1,.38,5,2);light.position.set(x,floorY+2,z);scene.add(light);
+ }
+ for(let i=0;i<4;i++){
+  const x=-34+i*7;
+  industrialBox(null,x,floorY+1.35,57,1.2,2.6,1.2,0x3d4748,.58,.46,false);
+  screen(x,floorY+2.55,56.35,0,['PATIENT FILE','STABLE']);
+ }
+ // SOUTH-EAST: specimen processing and equipment storage.
+ sign('SECTOR 04 · PROCESSING','EQUIPMENT / SAMPLE HANDLING',20,-1.85,59,0,5.5);
+ for(let i=0;i<4;i++){
+  const x=12+i*7,z=40;
+  industrialBox(null,x,floorY+1.05,z,2.2,2.1,2.5,0x353f41,.62,.44,false);
+  industrialBox(null,x,floorY+2.18,z,2.28,.12,2.58,hazard,.12,.58,false);
+  const bin=new THREE.Mesh(new THREE.BoxGeometry(1.05,.72,1.1),darkGlass);bin.position.set(x,floorY+.58,z);scene.add(bin);
+ }
+ for(const [x,z] of [[13,52],[20,52],[27,52],[34,52],[13,57],[20,57],[27,57],[34,57]]){
+  industrialBox(null,x,floorY+.85,z,1.65,1.65,1.65,0x424a48,.16,.9,false);
+  industrialBox(null,x,floorY+1.7,z,1.72,.1,1.72,0x8a7130,.18,.72,false);
+ }
+
+ // Retain the playable shop, storage, voting and physical PC systems in the central atrium.
  makeShopShowcases();
  for(let i=0;i<5;i++){
-  const shelfX=12.3+(i%2)*2.3,shelfZ=-15.8+Math.floor(i/2)*5.2;
-  industrialBox(null,shelfX,UNDERGROUND_FLOOR+1.05,shelfZ,1.75,.16,2.1,0x343b3b,.38,.7,false);
-  industrialBox(null,shelfX,UNDERGROUND_FLOOR+2.05,shelfZ,1.75,.13,2.1,0x343b3b,.38,.7,false);
-  industrialBox(null,shelfX,UNDERGROUND_FLOOR+.55,shelfZ,1.9,.95,2.25,0x515451,.1,.9,false);
+  const shelfX=43+(i%2)*10,shelfZ=-23+Math.floor(i/2)*12;
+  industrialBox(null,shelfX,floorY+1.05,shelfZ,1.75,.16,2.1,0x343b3b,.38,.7,false);
+  industrialBox(null,shelfX,floorY+2.05,shelfZ,1.75,.13,2.1,0x343b3b,.38,.7,false);
+  industrialBox(null,shelfX,floorY+.55,shelfZ,1.9,.95,2.25,0x515451,.1,.9,false);
  }
- for(const [x,z] of [[11.3,-17.4],[14.5,-17.3],[15,-11.6],[11.3,-5.7],[14.7,-3.9]]){
-  const crate=industrialBox(null,x,UNDERGROUND_FLOOR+.58,z,1.05,1.15,1.05,0x49453b,.08,.92,false);
-  const band=industrialBox(null,x,UNDERGROUND_FLOOR+.62,z,1.08,.12,1.08,0x8b792f,.22,.75,false);
- }
- // Wall-mounted voting boards sit around the perimeter of the main hall.
  makeVotingBoard('BE THE MONSTER / GAME MODES',-4.5,2.95,-22.15,0,MODES.map(m=>({label:m[0].toUpperCase(),action:{type:'setMode',mode:m[1]}})));
  makeVotingBoard('MAP SELECTION',4.5,2.95,-22.15,0,MAPS.map(m=>({label:m.toUpperCase(),action:{type:'setMap',map:m}})));
  makeVotingBoard('SUBMIT YOUR VOTE',0,2.95,9.05,Math.PI,[{label:'SUBMIT VOTE',action:{type:'vote'}},{label:'PLAY MENU',action:{type:'page',page:'play'}}]);
- // Industrial safety details, warning stripes, pipework and wall lights.
+
+ // Large facility ID signs, pipe runs and low service lights make each corridor readable.
+ sign('LUCID RESEARCH COMPLEX','SUBLEVEL 07 · RESTRICTED ACCESS',0,-1.7,-43.55,0,7.8);
+ sign('AUTHORIZED STAFF ONLY','KEEP CLEAR OF AIRLOCKS',0,-1.7,31.55,Math.PI,5.8);
  for(const side of [-1,1]){
-  industrialBox(null,side*8.95,UNDERGROUND_FLOOR+.07,-6.5,.12,.08,27,0xd5b13a,.05,.7,false);
-  industrialBox(null,side*8.75,UNDERGROUND_FLOOR+.07,-6.5,.12,.08,27,0x151919,.05,.7,false);
+  const x=side*35.5;
+  pipe(x,floorY+4.9,-6,62,'z',.18,0x697574);
+  for(const z of [-34,-22,-10,2,14])industrialBox(null,x,floorY+.08,z,1.2,.12,2.4,0x222a2b,.58,.46,false);
  }
- for(const x of [-15.5,-10.5,10.5,15.5]){
-  industrialBox(null,x,-1.1,-6.5,.12,.12,28,0x5c6665,.55,.5,false);
-  for(const z of [-15,-5,5]){
-   const beacon=new THREE.PointLight(x<0?0xd4e5e8:0xffbd63,.45,6,2);beacon.position.set(x,-2.4,z);scene.add(beacon);
-  }
+ for(const [x,z] of [[-35,-37],[35,-37],[-35,25],[35,25],[-63,-29],[63,-29],[-63,15],[63,15]]){
+  const beacon=new THREE.PointLight(0xffb95e,.46,8,2);beacon.position.set(x,floorY+3.6,z);scene.add(beacon);
  }
+
  updateComputerScreen();
 }
 function updateHatchAndDoors(dt){
