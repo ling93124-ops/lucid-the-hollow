@@ -280,67 +280,113 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
  const info=monsterIndex>=0?MONSTERS[monsterIndex]:null;
  if(info)color=info[4];
  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,roughness:.92});
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.7,5,9),mat);body.position.y=.94;g.add(body);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.7,7,12),mat);body.position.y=.94;body.castShadow=true;g.add(body);
+ const belly=new THREE.Mesh(new THREE.SphereGeometry(.24,14,10),new THREE.MeshStandardMaterial({color:new THREE.Color(color).multiplyScalar(.82),roughness:1}));
+ belly.position.set(0,.82,-.18);belly.scale.set(1,.9,.42);g.add(belly);
  const headGroup=new THREE.Group();headGroup.name='head';headGroup.position.set(0,1.55,-.03);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),mat);head.position.set(0,0,0);headGroup.add(head);
- const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),new THREE.MeshStandardMaterial({color:0x684a41}));muzzle.position.set(0,-.10,-.24);headGroup.add(muzzle);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.29,18,14),mat);head.castShadow=true;headGroup.add(head);
+ const muzzleMat=new THREE.MeshStandardMaterial({color:0x684a41,roughness:1});
+ const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.18,14,11),muzzleMat);muzzle.position.set(0,-.10,-.24);muzzle.scale.set(1,.76,.8);headGroup.add(muzzle);
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.067,10,8),new THREE.MeshStandardMaterial({color:0x342622,roughness:.8}));
+ nose.position.set(0,-.045,-.39);nose.scale.set(1,.68,.58);headGroup.add(nose);
+ const mouth=new THREE.Mesh(new THREE.TorusGeometry(.09,.012,5,16,Math.PI),new THREE.MeshBasicMaterial({color:0x281a17}));
+ mouth.position.set(0,-.205,-.365);mouth.rotation.z=Math.PI;headGroup.add(mouth);
  for(const side of [-1,1]){
-  const eye=new THREE.Mesh(new THREE.SphereGeometry(.043,8,8),new THREE.MeshStandardMaterial({color:0xffe6bf}));
-  eye.position.set(side*.105,.06,-.245);headGroup.add(eye);
-  const pupil=new THREE.Mesh(new THREE.SphereGeometry(.02,8,8),new THREE.MeshBasicMaterial({color:0x111111}));
-  pupil.position.set(side*.105,.06,-.28);headGroup.add(pupil);
-  const ear=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),mat);
-  ear.position.set(side*.28,.02,.015);headGroup.add(ear);
+  const eyeSocket=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),new THREE.MeshStandardMaterial({color:0x46332d}));
+  eyeSocket.position.set(side*.105,.075,-.232);eyeSocket.scale.set(1,.8,.42);headGroup.add(eyeSocket);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.043,10,8),new THREE.MeshStandardMaterial({color:0xffe6bf}));
+  eye.position.set(side*.105,.075,-.263);headGroup.add(eye);
+  const pupil=new THREE.Mesh(new THREE.SphereGeometry(.021,8,8),new THREE.MeshBasicMaterial({color:0x111111}));
+  pupil.position.set(side*.105,.075,-.285);headGroup.add(pupil);
+  const ear=new THREE.Mesh(new THREE.SphereGeometry(.105,12,9),mat);ear.position.set(side*.28,.02,.015);headGroup.add(ear);
+  const innerEar=new THREE.Mesh(new THREE.SphereGeometry(.057,9,7),new THREE.MeshStandardMaterial({color:0x704c42}));
+  innerEar.position.set(side*.285,.02,-.058);headGroup.add(innerEar);
+  const brow=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.12,3,7),new THREE.MeshStandardMaterial({color:0x50372c}));
+  brow.position.set(side*.105,.155,-.255);brow.rotation.z=side*-.14;headGroup.add(brow);
  }
- g.add(headGroup);
+ // Short crown fur tufts make the baboon silhouette more recognisable.
+ for(let i=0;i<3;i++){
+  const tuft=new THREE.Mesh(new THREE.ConeGeometry(.055,.19,7),mat);
+  tuft.position.set((i-1)*.075,.28,.015);tuft.rotation.z=(i-1)*-.28;headGroup.add(tuft);
+ }
+ g.add(headGroup);g.userData.faceGroup=headGroup;
  const arms={};
  for(const [side,name] of [[-1,'leftArm'],[1,'rightArm']]){
   const armGroup=new THREE.Group();armGroup.name=name;armGroup.position.set(side*.49,.88,-.02);armGroup.rotation.z=side*.58;
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.145,.72,5,8),mat);arm.position.set(side*.03,-.08,0);armGroup.add(arm);
+  const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.15,.43,6,9),mat);upper.position.set(side*.02,-.045,0);armGroup.add(upper);
+  const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.125,.34,6,9),mat);forearm.position.set(side*.16,-.28,-.015);armGroup.add(forearm);
   const hand=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),mat);hand.position.set(side*.34,-.42,-.01);armGroup.add(hand);
+  // Four small fingers and a thumb on each hand, still built as a single detachable arm.
+  for(let finger=0;finger<4;finger++){
+   const digit=new THREE.Mesh(new THREE.CapsuleGeometry(.028,.095,3,6),mat);
+   digit.position.set(side*(.34+.055+finger*.025),-.51,-.075+finger*.047);digit.rotation.z=side*-.12;armGroup.add(digit);
+  }
+  const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.035,.10,3,6),mat);
+  thumb.position.set(side*.29,-.48,-.15);thumb.rotation.x=.8;thumb.rotation.z=side*.65;armGroup.add(thumb);
   g.add(armGroup);arms[name]=armGroup;
+  const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),mat);
+  shoulder.position.set(side*.46,1.08,-.02);g.add(shoulder);
  }
+ // Curled tail adds a readable silhouette without adding legs.
+ const tailCurve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0,.88,.22),new THREE.Vector3(.08,.57,.45),new THREE.Vector3(.25,.36,.66),
+  new THREE.Vector3(.42,.48,.83),new THREE.Vector3(.38,.72,.95)
+ ]);
+ const tail=new THREE.Mesh(new THREE.TubeGeometry(tailCurve,20,.055,7,false),mat);tail.castShadow=true;g.add(tail);
  if(info){
   const accent=new THREE.MeshStandardMaterial({color:0xc8ff75,roughness:.7});
   if([1,9,16,18].includes(monsterIndex)){
    const hornGeo=new THREE.ConeGeometry(.12,.34,7);
    for(const side of [-1,1]){const horn=new THREE.Mesh(hornGeo,mat);horn.position.set(side*.18,.28,.01);headGroup.add(horn)}
   }
-  if([5,8,13,18].includes(monsterIndex)){
-   const ring=new THREE.Mesh(new THREE.TorusGeometry(.36,.055,7,18),accent);ring.position.y=1.57;g.add(ring);
-  }
-  if([10,11,14,19].includes(monsterIndex)){
-   const aura=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshBasicMaterial({color:info[4],transparent:true,opacity:.13,wireframe:true}));
-   aura.position.y=1.08;g.add(aura);
-  }
+  if([5,8,13,18].includes(monsterIndex)){const ring=new THREE.Mesh(new THREE.TorusGeometry(.36,.055,7,18),accent);ring.position.y=1.57;g.add(ring)}
+  if([10,11,14,19].includes(monsterIndex)){const aura=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshBasicMaterial({color:info[4],transparent:true,opacity:.13,wireframe:true}));aura.position.y=1.08;g.add(aura)}
  }
  g.userData.parts={head:headGroup,leftArm:arms.leftArm,rightArm:arms.rightArm};
  g.userData.detached={head:false,leftArm:false,rightArm:false};g.userData.stumps={};
- g.userData.role='monster';
- g.userData.monsterIndex=monsterIndex;
+ g.userData.role='monster';g.userData.monsterIndex=monsterIndex;
  return g;
 }
 function makePlayerAvatar(){
- // The standard baboon has a warm fur coat, a pale muzzle, a chest patch and a teal neck band.
  const g=makeLeglessCharacter(0x98633f,-1);
- const chest=new THREE.Mesh(new THREE.SphereGeometry(.205,12,10),new THREE.MeshStandardMaterial({color:0xd9c19a,roughness:1}));
+ const chest=new THREE.Mesh(new THREE.SphereGeometry(.205,14,10),new THREE.MeshStandardMaterial({color:0xd9c19a,roughness:1}));
  chest.position.set(0,1.02,-.235);chest.scale.set(1,.95,.42);g.add(chest);
  const collar=new THREE.Mesh(new THREE.TorusGeometry(.235,.055,8,20),new THREE.MeshStandardMaterial({color:0x3eaaa0,roughness:.8}));
  collar.position.set(0,1.32,-.02);collar.rotation.x=Math.PI/2;g.add(collar);
- const browMat=new THREE.MeshStandardMaterial({color:0x50372c});
+ const wristMat=new THREE.MeshStandardMaterial({color:0x3eaaa0,roughness:.8});
  for(const side of [-1,1]){
-  const brow=new THREE.Mesh(new THREE.BoxGeometry(.13,.035,.045),browMat);
-  brow.position.set(side*.105,1.69,-.27);brow.rotation.z=side*-.12;g.add(brow);
-  const wrist=new THREE.Mesh(new THREE.TorusGeometry(.155,.035,6,14),new THREE.MeshStandardMaterial({color:0x3eaaa0}));
+  const wrist=new THREE.Mesh(new THREE.TorusGeometry(.155,.035,6,14),wristMat);
   wrist.position.set(side*.82,.48,-.02);g.add(wrist);
  }
  g.userData.role='player';g.userData.monsterIndex=-1;
  return g;
 }
 function makeMonsterAvatar(index=0){const n=Math.max(0,Math.min(19,index));return makeLeglessCharacter(MONSTERS[n][4],n)}
+function applyAvatarCosmetic(avatar,id='classic'){
+ const face=avatar.userData.faceGroup||avatar;
+ const metal=new THREE.MeshStandardMaterial({color:0xcaa94e,metalness:.65,roughness:.3});
+ if(id==='leaf_crown'){
+  for(let i=0;i<7;i++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.075,.25,5),new THREE.MeshStandardMaterial({color:i%2?0x4f8e3d:0x77ae45,roughness:1}));leaf.position.set(Math.sin(i/7*Math.PI*2)*.22,.31,Math.cos(i/7*Math.PI*2)*.16);leaf.rotation.z=Math.sin(i/7*Math.PI*2)*.5;face.add(leaf)}
+ }else if(id==='bone_necklace'){
+  const necklace=new THREE.Mesh(new THREE.TorusGeometry(.29,.045,7,20),new THREE.MeshStandardMaterial({color:0xe5d9bb,roughness:1}));necklace.position.y=1.28;necklace.rotation.x=Math.PI/2;avatar.add(necklace);
+  for(let i=0;i<5;i++){const tooth=new THREE.Mesh(new THREE.ConeGeometry(.045,.15,5),new THREE.MeshStandardMaterial({color:0xe5d9bb}));const a=i/5*Math.PI*2;tooth.position.set(Math.cos(a)*.29,1.20,Math.sin(a)*.25);avatar.add(tooth)}
+ }else if(id==='crystal_pack'){
+  const pack=new THREE.Mesh(new THREE.BoxGeometry(.48,.58,.22),new THREE.MeshStandardMaterial({color:0x547bba,metalness:.3,roughness:.5}));pack.position.set(0,1.02,.32);avatar.add(pack);
+  for(let i=0;i<3;i++){const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.13),new THREE.MeshStandardMaterial({color:0x9bdcff,metalness:.4,roughness:.2}));crystal.position.set((i-1)*.14,1.15,.45);avatar.add(crystal)}
+ }else if(id==='ember_mask'){
+  const mask=new THREE.Mesh(new THREE.SphereGeometry(.22,12,8),new THREE.MeshStandardMaterial({color:0x8c3328,roughness:.6,metalness:.2}));mask.position.set(0,-.04,-.23);mask.scale.set(1,.5,.5);face.add(mask);
+  for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xff8a32}));eye.position.set(side*.105,.06,-.34);face.add(eye)}
+ }else if(id==='ghost_aura'){
+  const aura=new THREE.Mesh(new THREE.SphereGeometry(.62,14,12),new THREE.MeshBasicMaterial({color:0x9bd8ff,transparent:true,opacity:.15,wireframe:true}));aura.position.y=1.05;avatar.add(aura);
+ }else if(id==='royal_crown'){
+  const band=new THREE.Mesh(new THREE.TorusGeometry(.28,.055,8,24),metal);band.position.y=.25;face.add(band);
+  for(let i=0;i<5;i++){const spike=new THREE.Mesh(new THREE.ConeGeometry(.055,.21,5),metal);const a=i/5*Math.PI*2;spike.position.set(Math.sin(a)*.24,.39,Math.cos(a)*.2);face.add(spike)}
+ }
+}
 function createAvatarFor(p){
  const avatar=p?.role==='monster'?makeMonsterAvatar(p.selectedMonster||0):makePlayerAvatar();
  avatar.userData.role=p?.role||'player';
+ applyAvatarCosmetic(avatar,p?.equippedCosmetic||'classic');
  return avatar;
 }
 const looseParts=[],bloodParticles=[],bloodMarks=[];
