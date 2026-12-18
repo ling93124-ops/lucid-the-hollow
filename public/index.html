@@ -450,7 +450,7 @@ let vrRaycaster=new T.Raycaster();
 const hemi=new T.HemisphereLight(0xb8c3e6,0x15121a,1.25);scene.add(hemi);const sun=new T.DirectionalLight(0xe4e1ff,1.1);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);let roomDarkApplied=null;
 let worldGroup=new T.Group();scene.add(worldGroup);let localAvatar=null;const remoteAvatars=new Map(),mineMeshes=new Map(),pushSurfaces=[];let mineData=MINE_POSITIONS.map(n=>({...n,mined:false})),caveMonsterStates=[],caveMonsterAvatars=new Map();
 let vrLobbyGroup=new T.Group();vrLobbyGroup.visible=false;scene.add(vrLobbyGroup);let vrLobbyScreen=null,vrLobbyTexture=null,vrLobbyButtons=[];let adminVentPoint=null,adminVentGroup=null,adminPrivateGroup=null;
-const player={x:0,y:0,z:0,yaw:0,vx:0,vy:0,vz:0};const keys={};let dragging=false,lastPointer={x:0,y:0},yaw=0,jump=0,jumpV=0,attackCooldown=0,networkAccumulator=0,uiAccumulator=0;
+const player={x:0,y:0,z:0,yaw:0,vx:0,vy:0,vz:0};const keys={};let dragging=false,lastPointer={x:0,y:0},yaw=0,jump=0,jumpV=0,attackCooldown=0,networkAccumulator=0,uiAccumulator=0;const worldPortals=[];let portalCooldown=0;let portalPulse=0;
 function mat(color,roughness=.85,emissive=0){return new T.MeshStandardMaterial({color,roughness,emissive,emissiveIntensity:emissive?0.65:0});}
 function addMesh(group,geo,material,x,y,z,sx=1,sy=1,sz=1){const o=new T.Mesh(geo,material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;group.add(o);return o;}
 function makeVRTextTexture(text,width=512,height=128,bg='#141827',fg='#ffffff'){
@@ -539,7 +539,7 @@ function showVRLobby(){
 function hideVRLobby(){vrLobbyGroup.visible=false;worldGroup.visible=true;document.body.classList.remove('xr-lobby');}
 
 function seeded(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
-function clearWorld(){while(worldGroup.children.length){const c=worldGroup.children.pop();if(c.geometry)c.geometry.dispose();}mineMeshes.clear();pushSurfaces.length=0;remoteAvatars.forEach(a=>scene.remove(a));remoteAvatars.clear();caveMonsterAvatars.forEach(a=>scene.remove(a));caveMonsterAvatars.clear();}
+function clearWorld(){while(worldGroup.children.length){const c=worldGroup.children.pop();if(c.geometry)c.geometry.dispose();}mineMeshes.clear();worldPortals.length=0;pushSurfaces.length=0;remoteAvatars.forEach(a=>scene.remove(a));remoteAvatars.clear();caveMonsterAvatars.forEach(a=>scene.remove(a));caveMonsterAvatars.clear();}
 function addPushSurface(x,y,z,hx,hy,hz){pushSurfaces.push({x,y,z,hx,hy,hz});}
 function applyRoomLighting(force=false){
   const dark=!!(inGame&&currentMode==='lights_out'&&room&&room.dark);
@@ -715,6 +715,20 @@ function buildWorld(mapName){
     for(let i=0;i<7;i++){const rubble=rock(-30+i*10,(i%2?5:-5),1.6,1.1,1.4,propMat);rubble.rotation.z=.2;}
   }
 
+  // A real two-way rift portal on every standard arena map.
+  if(mapName!=='Moon Vault'){
+    const portal=new T.Group();worldGroup.add(portal);portal.position.set(0,3,-39);
+    const outer=addMesh(portal,new T.TorusGeometry(3.2,.22,10,40),glowMat,0,0,0);outer.castShadow=false;
+    const inner=addMesh(portal,new T.TorusGeometry(2.55,.09,8,40),accentMat,0,0,0);inner.castShadow=false;
+    const field=addMesh(portal,new T.CircleGeometry(2.48,40),new T.MeshBasicMaterial({color:info.accent,transparent:true,opacity:.22,side:T.DoubleSide,depthWrite:false}),0,0,0);field.position.z=-.035;
+    const core=addMesh(portal,new T.IcosahedronGeometry(.42,1),new T.MeshBasicMaterial({color:0xffffff,wireframe:true}),0,0,.1);core.castShadow=false;
+    portal.userData.portalVisuals=[outer,inner,field,core];worldPortals.push({group:portal,x:0,z:-39,destX:0,destZ:38,label:'RIFT GATE'});
+    addMineSign('RIFT GATE · E TO TRAVEL',0,7,-39, '#b6ff62');
+  }else{
+    // Moon Vault's giant gateway is also usable, not just scenery.
+    const gate=worldGroup.children.find(o=>o.type==='Group'&&Math.abs(o.position.z+25)<.1&&Math.abs(o.position.y-4)<.1);
+    if(gate)worldPortals.push({group:gate,x:0,z:-25,destX:0,destZ:38,label:'MOON GATE'});
+  }
   if(currentMode==='ufc'||currentMode==='wwe'){
     addMesh(worldGroup,new T.CylinderGeometry(11,11,.7,32),mat(0x303241,.8),0,.25,0);
     const matLine=mat(0xb6ff62,.4,0x4f7730),line=addMesh(worldGroup,new T.TorusGeometry(10.3,.12,8,48),matLine,0,.72,0);
@@ -914,9 +928,11 @@ function setObjective(){
 }
 
 // Desktop controls.
-renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastPointer.x=e.clientX;lastPointer.y=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
-renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastPointer.x;yaw-=dx*.006;lastPointer.x=e.clientX;lastPointer.y=e.clientY;player.yaw=yaw;});
-renderer.domElement.addEventListener('pointerup',()=>dragging=false);renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
+renderer.domElement.addEventListener('click',()=>{if(DEVICE_MODE==='PC'&&inGame&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();});
+document.addEventListener('pointerlockchange',()=>{dragging=document.pointerLockElement===renderer.domElement;});
+renderer.domElement.addEventListener('pointerdown',e=>{if(document.pointerLockElement===renderer.domElement)return;dragging=true;lastPointer.x=e.clientX;lastPointer.y=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
+document.addEventListener('mousemove',e=>{if(!dragging)return;const dx=document.pointerLockElement===renderer.domElement?e.movementX:e.clientX-lastPointer.x;yaw-=dx*.0028;lastPointer.x=e.clientX;lastPointer.y=e.clientY;player.yaw=yaw;});
+renderer.domElement.addEventListener('pointerup',()=>{if(document.pointerLockElement!==renderer.domElement)dragging=false;});renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
 window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.repeat)return;
   if(e.code==='Escape'&&inGame){$('objective').classList.toggle('hidden');}
   if(e.code==='KeyE')interact();
@@ -924,7 +940,7 @@ window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','A
   if(e.code==='KeyG'&&(currentMode==='ufc'||currentMode==='wwe'))attack(currentMode==='ufc'?'kick':'finisher');
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
-function interact(){if(!inGame||freezeControls)return;if(isAdmin&&adminVentPoint&&Math.hypot(player.x-adminVentPoint.x,player.z-adminVentPoint.z)<4){send('adminVent');return;}if(!['sandbox','solo_mines'].includes(currentMode))return toast('Nothing to mine here.');let best=null,dist=currentMode==='solo_mines'?5.2:3.2;for(const n of mineData){if(n.mined)continue;const d=Math.hypot(n.x-player.x,n.z-player.z);if(d<dist){best=n;dist=d;}}if(!best)return toast(currentMode==='solo_mines'?'No ore vein close enough. Get beside a glowing deposit.':'No crystal close enough. Find a glowing crystal.');send('mine',{nodeId:best.id});}
+function interact(){if(!inGame||freezeControls)return;if(isAdmin&&adminVentPoint&&Math.hypot(player.x-adminVentPoint.x,player.z-adminVentPoint.z)<4){send('adminVent');return;}const gate=worldPortals.find(p=>Math.hypot(player.x-p.x,player.z-p.z)<5.2);if(gate&&portalCooldown<=0){player.x=gate.destX;player.z=gate.destZ;player.y=Math.max(player.y,0);player.vx=0;player.vy=0;player.vz=0;portalCooldown=1.6;toast('RIFT TRAVEL · You crossed the gateway!');return;}if(!['sandbox','solo_mines'].includes(currentMode))return toast('Nothing nearby to interact with.');let best=null,dist=currentMode==='solo_mines'?5.2:3.2;for(const n of mineData){if(n.mined)continue;const d=Math.hypot(n.x-player.x,n.z-player.z);if(d<dist){best=n;dist=d;}}if(!best)return toast(currentMode==='solo_mines'?'No ore vein close enough. Get beside a glowing deposit.':'No crystal close enough. Find a glowing crystal.');send('mine',{nodeId:best.id});}
 function attack(move){if(!inGame||freezeControls||attackCooldown>0)return;attackCooldown=.55;send('attack',{move});}
 function shoot(){if(!inGame||freezeControls)return;if(ammo<=0)return toast('Your gun is empty.');send('shoot');ammo=0;setObjective();}
 
@@ -1013,14 +1029,15 @@ function update(dt){
   }else{
     xrRig.position.set(0,0,0);xrRig.rotation.set(0,0,0);
     let forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
-    const speed=keys.ShiftLeft||keys.ShiftRight?9.5:6.5;
+    const moving=Math.hypot(forward,side);if(moving>1){forward/=moving;side/=moving;}const speed=keys.ShiftLeft||keys.ShiftRight?10.5:7.2;
     if(forward||side){const fwdX=-Math.sin(yaw),fwdZ=-Math.cos(yaw),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw);player.x+=(fwdX*forward+rightX*side)*speed*dt;player.z+=(fwdZ*forward+rightZ*side)*speed*dt;}
-    if(keys.Space&&jump<=0){jumpV=5;jump=.45;}jump=Math.max(0,jump-dt);if(jump>0||jumpV>0){player.y+=jumpV*dt;jumpV-=15*dt;if(player.y<0){player.y=0;jumpV=0;}}
+    if(keys.Space&&player.y<=.001&&jump<=0){jumpV=6.2;jump=.32;}jump=Math.max(0,jump-dt);if(jump>0||jumpV>0){player.y+=jumpV*dt;jumpV-=17*dt;if(player.y<0){player.y=0;jumpV=0;}}
     const bound=inAdminZone?190:currentMode==='solo_mines'?196:48,depth=inAdminZone?190:currentMode==='solo_mines'?246:43;player.x=Math.max(-bound,Math.min(bound,player.x));player.z=Math.max(-depth,Math.min(depth,player.z));player.yaw=yaw;
   }
   if(localAvatar){localAvatar.position.set(player.x,player.y,player.z);localAvatar.rotation.y=yaw;localAvatar.visible=!renderer.xr.isPresenting;}
   if(!renderer.xr.isPresenting){const camTarget=new T.Vector3(player.x-Math.sin(yaw)*8,player.y+4.4,player.z-Math.cos(yaw)*8);camera.position.lerp(camTarget,1-Math.pow(.001,dt));camera.lookAt(player.x,player.y+1.15,player.z);}
-  attackCooldown=Math.max(0,attackCooldown-dt);
+  attackCooldown=Math.max(0,attackCooldown-dt);portalCooldown=Math.max(0,portalCooldown-dt);portalPulse+=dt;
+  for(const p of worldPortals){const v=p.group.userData.portalVisuals;if(v){v[0].rotation.z=Math.sin(portalPulse*1.7)*.07;v[1].rotation.z=-portalPulse*.35;v[2].material.opacity=.15+Math.sin(portalPulse*2.4)*.08;v[3].rotation.set(portalPulse*.7,portalPulse,portalPulse*.4);}}
   if(['sandbox','solo_mines'].includes(currentMode)){for(const [id,g] of mineMeshes){if(g.visible)g.rotation.y+=dt*.45;}}
   networkAccumulator+=dt;if(networkAccumulator>.055){networkAccumulator=0;send('playerState',{x:player.x,y:player.y,z:player.z,yaw});}
   if(Date.now()-lastMinuteXP>60000){lastMinuteXP=Date.now();awardXP(5,'Exploration XP');}
