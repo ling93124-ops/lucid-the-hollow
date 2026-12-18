@@ -286,7 +286,8 @@ function restoreAvatarPart(g,name,ownerId){
 function syncAvatarCombat(g,p,ownerId){
  if(!g||!p)return;
  if(g.userData.wasAlive===false&&p.alive!==false)return false;
- g.visible=p.alive!==false;g.userData.wasAlive=p.alive!==false;
+ // Keep the fallen body visible as a simple VR ragdoll instead of making it vanish.
+ g.visible=true;g.userData.wasAlive=p.alive!==false;g.rotation.z=p.alive===false?1.18:0;
  if(g.userData.lastHealth!==undefined&&Number(p.health)<g.userData.lastHealth&&p.alive!==false)spawnBloodBurst(g,'body');
  g.userData.lastHealth=Number(p.health??100);
  for(const name of ['head','leftArm','rightArm']){
