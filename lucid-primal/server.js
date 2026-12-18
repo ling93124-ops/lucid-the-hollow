@@ -17,7 +17,7 @@ const CURRENCIES = ["lucidCoins", "hollowCoins", "lucidDiamonds"];
 const rooms = new Map();
 
 function freshProfile() {
-  return { level: 1, xp: 0, lucidCoins: 250, hollowCoins: 250, lucidDiamonds: 0, selectedMonster: 0, inventory: {}, ownedMonsters: [0] };
+  return { level: 1, xp: 0, lucidCoins: 250, hollowCoins: 250, lucidDiamonds: 0, selectedMonster: 0, inventory: {}, ownedMonsters: [0], ownedCosmetics: ["classic"], equippedCosmetic: "classic", caveItems: {} };
 }
 function safeName(value) {
   return String(value || "Baboon").replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 16) || "Baboon";
@@ -44,7 +44,7 @@ function snapshot(room) {
     code: room.code, mode: room.mode, map: room.map, monsterId: room.monsterId,
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, level: p.profile.level, selectedMonster: p.profile.selectedMonster,
-      role: p.role, health: p.health, alive: p.alive, parts: { ...p.parts },
+      equippedCosmetic: p.profile.equippedCosmetic, role: p.role, health: p.health, alive: p.alive, parts: { ...p.parts },
       x: p.position.x, y: p.position.y, z: p.position.z,
       vote: p.vote, ready: p.ready
     }))
@@ -65,6 +65,15 @@ function profileFor(clientData) {
   p.selectedMonster = Math.max(0, Math.min(19, Math.floor(Number(clientData?.selectedMonster) || 0)));
   const owned = Array.isArray(clientData?.ownedMonsters) ? clientData.ownedMonsters : [0];
   p.ownedMonsters = [...new Set([0, ...owned.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < 20)])];
+  const cosmeticIds = new Set(["classic", "leaf_crown", "bone_necklace", "crystal_pack", "ember_mask", "ghost_aura", "royal_crown"]);
+  const cosmetics = Array.isArray(clientData?.ownedCosmetics) ? clientData.ownedCosmetics : ["classic"];
+  p.ownedCosmetics = [...new Set(["classic", ...cosmetics.filter(id => cosmeticIds.has(id))])];
+  p.equippedCosmetic = cosmeticIds.has(clientData?.equippedCosmetic) && p.ownedCosmetics.includes(clientData.equippedCosmetic)
+    ? clientData.equippedCosmetic : "classic";
+  const caveIds = new Set(["glowsticks", "flare", "rope", "pickaxe", "lantern"]);
+  const caveItems = clientData?.caveItems && typeof clientData.caveItems === "object" ? clientData.caveItems : {};
+  p.caveItems = {};
+  for (const id of caveIds) p.caveItems[id] = Math.max(0, Math.min(999, Math.floor(Number(caveItems[id]) || 0)));
   return p;
 }
 
