@@ -10,7 +10,7 @@ let renderer,scene,camera,rig,world,ws,room,selfId,localAvatar;
 let mode='sandbox',map='Overgrown Jungle',ready=false,xpClock=0;
 let goreIntensity='high';
 try{goreIntensity=localStorage.getItem('lucidPrimalGore')||'high'}catch{}
-const GORE_CONFIG={low:{particles:4,life:5,mark:false},medium:{particles:9,life:8,mark:true},high:{particles:16,life:12,mark:true}};
+const GORE_CONFIG={low:{particles:6,life:4.5,mark:false,maxMarks:0},medium:{particles:13,life:7.5,mark:true,maxMarks:28},high:{particles:22,life:11,mark:true,maxMarks:58}};
 let goreConfig=GORE_CONFIG[goreIntensity]||GORE_CONFIG.high;
 
 const MONSTERS=[["Ling Ling","Banana Blitz","Stun nearby players with a banana burst.",0,10250824],["Shadow Kong","Shadow Dash","Burst forward in a short shadow dash.",10,2698040],["Mossback","Root Trap","Place a temporary root snare.",20,5466946],["Ember","Fire Trail","Leave a brief fiery trail behind you.",30,12144174],["Frostbite","Ice Blast","Release a slowing frost pulse.",40,8178137],["Crystal","Crystal Shield","Raise a short-lived crystal guard.",50,9140681],["Boulder","Ground Slam","Send out a short-range ground shockwave.",60,8484709],["Toxic","Poison Cloud","Create a brief poisonous-looking mist.",70,6986821],["Goldrush","Treasure Sense","Reveal nearby collectible points.",80,12884789],["Hellhound","Infernal Roar","Roar to briefly disrupt nearby players.",90,9318443],["Glitch","Teleport Error","Blink a short distance forward.",100,6060217],["Phantom","Phase Walk","Become briefly translucent.",110,10329017],["Brutus","Power Leap","Perform a stronger forward leap.",120,8409403],["Voltage","Chain Lightning","Send a short-range electric pulse.",130,10394674],["Abyss","Deep Dive","Briefly reduce visibility around you.",140,3165554],["King Kongor","Royal Command","Emit a powerful team-radius roar.",150,10254903],["Nightmare","False Sight","Create a brief decoy silhouette.",160,5780047],["Titan","Unstoppable","Gain a short burst of knockback resistance.",170,7829367],["Voidwalker","Rift Portal","Place a short-lived return marker.",180,4799368],["The Forgotten","Total Darkness","Create a brief darkness pulse.",190,2236455]];
@@ -1278,22 +1278,74 @@ function bloodOrigin(g,name){
   name==='rightArm'?new THREE.Vector3(.5,.88,0):new THREE.Vector3(0,1,.0);
  return g.localToWorld(local);
 }
-function spawnBloodBurst(g,name='body'){
- if(!g||goreIntensity==='low'&&goreConfig.particles===0)return;
- const origin=bloodOrigin(g,name),count=goreConfig.particles;
- for(let i=0;i<count;i++){
-  const radius=.018+Math.random()*.035;
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,6,5),new THREE.MeshBasicMaterial({color:[0x720d18,0x9d1421,0x4c0710][i%3],transparent:true,opacity:.88}));
-  mesh.position.copy(origin);scene.add(mesh);
-  const velocity=new THREE.Vector3((Math.random()-.5)*2.8,.7+Math.random()*2.2,(Math.random()-.5)*2.8);
-  bloodParticles.push({object:mesh,velocity,life:goreConfig.life*(.55+Math.random()*.65),maxLife:goreConfig.life});
+function makeBloodDecalTexture(){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d');
+ const gradient=ctx.createRadialGradient(64,64,2,64,64,58);
+ gradient.addColorStop(0,'rgba(64,3,12,.94)');
+ gradient.addColorStop(.32,'rgba(101,6,18,.82)');
+ gradient.addColorStop(.72,'rgba(81,5,15,.42)');
+ gradient.addColorStop(1,'rgba(48,3,10,0)');
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+ for(let i=0;i<22;i++){
+  const angle=Math.random()*Math.PI*2,dist=13+Math.random()*43;
+  const x=64+Math.cos(angle)*dist,y=64+Math.sin(angle)*dist;
+  const r=1.5+Math.random()*5.2;
+  ctx.beginPath();ctx.ellipse(x,y,r*.72,r*(.65+Math.random()*.65),angle,0,Math.PI*2);
+  ctx.fillStyle='rgba(73,4,13,'+(0.35+Math.random()*.48).toFixed(2)+')';ctx.fill();
  }
- if(goreConfig.mark){
-  const mark=new THREE.Mesh(new THREE.CircleGeometry(.18+Math.random()*.16,12),new THREE.MeshBasicMaterial({color:0x510812,transparent:true,opacity:.48,depthWrite:false}));
-  mark.rotation.x=-Math.PI/2;mark.position.set(g.position.x,.018,g.position.z);scene.add(mark);
-  bloodMarks.push({object:mark,life:goreConfig.life+4,maxLife:goreConfig.life+4});
+ for(let i=0;i<9;i++){
+  const angle=Math.random()*Math.PI*2,dist=35+Math.random()*26;
+  const x=64+Math.cos(angle)*dist,y=64+Math.sin(angle)*dist,r=1+Math.random()*2.2;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='rgba(91,5,16,.72)';ctx.fill();
+ }
+ const texture=new THREE.CanvasTexture(canvas);texture.needsUpdate=true;return texture;
+}
+function addBloodMark(position,radius=.32,normal=new THREE.Vector3(0,1,0),life=goreConfig.life+6){
+ if(!goreConfig.mark||!scene)return;
+ const texture=makeBloodDecalTexture();
+ const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,opacity:.76,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+ const object=new THREE.Mesh(new THREE.PlaneGeometry(1,1),material);
+ const n=normal.clone().normalize();
+ object.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);
+ object.position.copy(position).addScaledVector(n,.014);
+ object.scale.set(radius*2,radius*2,1);object.renderOrder=2;scene.add(object);
+ bloodMarks.push({object,life,maxLife:life,baseOpacity:.76});
+ const max=goreConfig.maxMarks||0;
+ while(bloodMarks.length>max){
+  const old=bloodMarks.shift();scene.remove(old.object);old.object.geometry.dispose();old.object.material.map?.dispose();old.object.material.dispose();
  }
 }
+function disposeBloodParticle(p){
+ scene.remove(p.object);p.object.geometry.dispose();p.object.material.dispose();
+}
+function spawnBloodBurst(g,name='body'){
+ if(!g||!goreConfig.particles)return;
+ const origin=bloodOrigin(g,name);
+ const floorY=g.position.y<-.5?UNDERGROUND_FLOOR+.035:.035;
+ for(let i=0;i<goreConfig.particles;i++){
+  const radius=.014+Math.random()*.024;
+  const colors=[0x780b18,0x9b1422,0x510710,0x39060d];
+  const geometry=new THREE.SphereGeometry(1,8,6);
+  const material=new THREE.MeshStandardMaterial({color:colors[i%colors.length],roughness:.48,metalness:.02,transparent:true,opacity:.92});
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.position.copy(origin);
+  const direction=new THREE.Vector3((Math.random()-.5)*1.75,Math.random()*.95-.28,(Math.random()-.5)*1.75);
+  if(name==='head')direction.y+=.25;
+  direction.normalize();
+  const velocity=direction.multiplyScalar(1.35+Math.random()*2.9);
+  velocity.y+=.35+Math.random()*.65;
+  mesh.scale.set(radius*.72,radius*.72,radius*(1.4+Math.random()*1.7));
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),velocity.clone().normalize());
+  mesh.castShadow=false;scene.add(mesh);
+  bloodParticles.push({object:mesh,velocity,life:goreConfig.life*(.48+Math.random()*.55),maxLife:goreConfig.life,floorY,bounces:0,radius});
+ }
+ while(bloodParticles.length>220)disposeBloodParticle(bloodParticles.shift());
+ if(goreConfig.mark){
+  addBloodMark(new THREE.Vector3(g.position.x+(Math.random()-.5)*.24,floorY,g.position.z+(Math.random()-.5)*.24),.32+Math.random()*.3,new THREE.Vector3(0,1,0),goreConfig.life+8);
+ }
+}
+
 function addImpactSocket(g,name){
  if(!g.userData.stumps)g.userData.stumps={};
  if(g.userData.stumps[name])return;
@@ -1321,11 +1373,18 @@ function detachAvatarPart(g,name,ownerId){
  const position=part.getWorldPosition(new THREE.Vector3()),quaternion=part.getWorldQuaternion(new THREE.Quaternion());
  const clone=part.clone(true);part.parent.remove(part);
  clone.position.copy(position);clone.quaternion.copy(quaternion);clone.scale.setScalar(1);
- // The owner never sees their own detached head in first person; other players still see it.
+ clone.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true}});
+ // Detached pieces now have their own impulse, spin, bounce and resting physics.
  if(ownerId===selfId&&name==='head')clone.visible=false;
- scene.add(clone);looseParts.push({object:clone,ownerId,partName:name,velocity:new THREE.Vector3((Math.random()-.5)*2,2+Math.random()*1.5,(Math.random()-.5)*2),life:16});
+ scene.add(clone);
+ const bounds=new THREE.Box3().setFromObject(clone);
+ const floorY=g.position.y<-.5?UNDERGROUND_FLOOR+.035:.035;
+ const floorOffset=Math.max(.12,position.y-bounds.min.y);
+ const velocity=new THREE.Vector3((Math.random()-.5)*2.8,2.4+Math.random()*2.1,(Math.random()-.5)*2.8);
+ looseParts.push({object:clone,ownerId,partName:name,velocity,angularVelocity:new THREE.Vector3((Math.random()-.5)*8,(Math.random()-.5)*8,(Math.random()-.5)*8),floorY,floorOffset,bounces:0,landed:false,life:18});
  g.userData.detached[name]=true;addImpactSocket(g,name);spawnBloodBurst(g,name);
 }
+
 function restoreAvatarPart(g,name,ownerId){
  const part=g?.userData.parts?.[name];
  if(part&&!part.parent){g.add(part);g.userData.detached[name]=false}
@@ -1422,20 +1481,54 @@ function syncRoomAvatars(){
 function updateLooseParts(dt){
  for(let i=looseParts.length-1;i>=0;i--){
   const part=looseParts[i];if(part.held)continue;
-  part.life-=dt;part.velocity.y-=6*dt;part.object.position.addScaledVector(part.velocity,dt);
-  part.object.rotation.x+=dt*2.7;part.object.rotation.z+=dt*2.1;
+  part.life-=dt;
+  part.velocity.y-=7.4*dt;
+  part.object.position.addScaledVector(part.velocity,dt);
+  if(part.object.position.y-part.floorOffset<part.floorY){
+   part.object.position.y=part.floorY+part.floorOffset;
+   const impactSpeed=Math.abs(part.velocity.y);
+   if(part.bounces<1&&impactSpeed>1.35){
+    part.velocity.y=impactSpeed*.2;part.velocity.x*=.58;part.velocity.z*=.58;part.bounces++;
+   }else{
+    part.velocity.x*=Math.exp(-5.4*dt);part.velocity.z*=Math.exp(-5.4*dt);part.velocity.y=0;
+    part.angularVelocity.multiplyScalar(Math.exp(-4.2*dt));
+    if(!part.landed){
+     if(goreConfig.mark)addBloodMark(new THREE.Vector3(part.object.position.x,part.floorY,part.object.position.z),.22+Math.random()*.13,new THREE.Vector3(0,1,0),goreConfig.life+4);
+     part.landed=true;
+    }
+   }
+  }
+  part.object.rotation.x+=part.angularVelocity.x*dt;
+  part.object.rotation.y+=part.angularVelocity.y*dt;
+  part.object.rotation.z+=part.angularVelocity.z*dt;
+  part.angularVelocity.multiplyScalar(Math.exp(-.16*dt));
   if(part.life<=0){scene.remove(part.object);looseParts.splice(i,1)}
  }
  for(let i=bloodParticles.length-1;i>=0;i--){
-  const p=bloodParticles[i];p.life-=dt;p.velocity.y-=3.8*dt;p.object.position.addScaledVector(p.velocity,dt);
-  p.object.material.opacity=Math.max(0,p.life/p.maxLife)*.88;
-  if(p.life<=0){scene.remove(p.object);p.object.geometry.dispose();p.object.material.dispose();bloodParticles.splice(i,1)}
+  const p=bloodParticles[i];p.life-=dt;
+  p.velocity.y-=7.8*dt;p.velocity.x*=Math.exp(-.12*dt);p.velocity.z*=Math.exp(-.12*dt);
+  p.object.position.addScaledVector(p.velocity,dt);
+  if(p.object.position.y<=p.floorY+.012){
+   p.object.position.y=p.floorY+.012;
+   if(p.bounces<1&&p.velocity.y< -1.6){
+    p.velocity.y=Math.abs(p.velocity.y)*.16;p.velocity.x*=.42;p.velocity.z*=.42;p.bounces++;
+   }else{
+    if(goreConfig.mark&&Math.random()<.48)addBloodMark(new THREE.Vector3(p.object.position.x,p.floorY,p.object.position.z),.055+Math.random()*.06,new THREE.Vector3(0,1,0),goreConfig.life+2);
+    p.velocity.set(0,0,0);p.life=Math.min(p.life,.42);
+   }
+  }
+  p.object.material.opacity=Math.max(0,p.life/p.maxLife)*.92;
+  if(p.life<=0){disposeBloodParticle(p);bloodParticles.splice(i,1)}
  }
  for(let i=bloodMarks.length-1;i>=0;i--){
-  const mark=bloodMarks[i];mark.life-=dt;mark.object.material.opacity=.48*Math.max(0,mark.life/mark.maxLife);
-  if(mark.life<=0){scene.remove(mark.object);mark.object.geometry.dispose();mark.object.material.dispose();bloodMarks.splice(i,1)}
+  const mark=bloodMarks[i];mark.life-=dt;
+  mark.object.material.opacity=mark.baseOpacity*Math.max(0,mark.life/mark.maxLife);
+  if(mark.life<=0){
+   scene.remove(mark.object);mark.object.geometry.dispose();mark.object.material.map?.dispose();mark.object.material.dispose();bloodMarks.splice(i,1);
+  }
  }
 }
+
 function setStatusFromRoom(){if(room)status('VR connected · Room '+room.code+' · '+room.players.length+'/12 players')}
 function connectRoom(){
  return new Promise((resolve,reject)=>{
