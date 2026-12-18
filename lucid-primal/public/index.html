@@ -599,7 +599,7 @@ function makeKeyboardKey(label,x,z,action){
  legend.rotation.x=-Math.PI/2;legend.position.set(x,1.205,z);addComputerTarget(legend,{type:'computerKey',key:action},false,computerRig);
 }
 function makeComputer(){
- // Move the entire terminal into the south-east corner of the underground hall, facing the room.
+ // Corner workstation: grip-drag the desk mouse to move the screen cursor; trigger to click.
  computerRig=new THREE.Group();computerRig.position.set(4.0,0,2.0);computerRig.rotation.y=-Math.PI*.75;lobbyGroup.add(computerRig);
  const deskTop=new THREE.Mesh(new THREE.BoxGeometry(4.2,.18,1.72),new THREE.MeshStandardMaterial({color:0x30393a,metalness:.48,roughness:.58}));
  deskTop.position.set(0,1.02,-5.15);deskTop.castShadow=true;computerRig.add(deskTop);
