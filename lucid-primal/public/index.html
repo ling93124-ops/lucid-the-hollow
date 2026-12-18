@@ -18,7 +18,7 @@ label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{
 <main id="launchPanel">
  <div class="kicker">META QUEST · WEBXR · MULTIPLAYER</div>
  <div class="logo">LUCID<span>:</span> PRIMAL</div>
- <div class="actions"><button id="enter" class="primary">ENTER VR WORLD</button></div>
+ <div class="actions"><button id="enter" class="primary" onclick="this.dataset.domClickSeen='1';const s=document.getElementById('status');if(typeof window.__primalStartVR==='function'){window.__primalStartVR()}else{s.textContent='The button received your click, but the VR game module did not finish loading.'}">ENTER VR WORLD</button></div>
  <div id="status">Open this page in Meta Quest Browser, then enter VR.</div>
 </main>
 <script>
@@ -26,14 +26,6 @@ label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{
   const button = document.getElementById('enter');
   const status = document.getElementById('status');
   if (!button || !status) return;
-  button.addEventListener('click', () => {
-    button.dataset.domClickSeen = '1';
-    if (typeof window.__primalStartVR === 'function') {
-      window.__primalStartVR();
-    } else {
-      status.textContent = 'Button works, but the VR game script did not finish loading. Check the game script or reload this page.';
-    }
-  });
   window.addEventListener('error', event => {
     if (event.message) status.textContent = 'Game script error: ' + event.message;
   });
