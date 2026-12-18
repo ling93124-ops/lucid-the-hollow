@@ -22,7 +22,7 @@ label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{
  <div id="status">Open this page in Meta Quest Browser, then enter VR.</div>
 </main>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
+import * as THREE from './vendor/three.module.js';
 
 const $=id=>document.getElementById(id), status=t=>{const el=$('status');if(el)el.textContent=t;};
 const profileKey='lucidPrimalProfile';
