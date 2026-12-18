@@ -21,6 +21,28 @@ label{display:block;color:#b8c5b3;font-size:13px;margin:12px 0 5px}input,button{
  <div class="actions"><button id="enter" class="primary">ENTER VR WORLD</button></div>
  <div id="status">Open this page in Meta Quest Browser, then enter VR.</div>
 </main>
+<script>
+(() => {
+  const button = document.getElementById('enter');
+  const status = document.getElementById('status');
+  if (!button || !status) return;
+  button.addEventListener('click', () => {
+    button.dataset.domClickSeen = '1';
+    if (typeof window.__primalStartVR === 'function') {
+      window.__primalStartVR();
+    } else {
+      status.textContent = 'Button works, but the VR game script did not finish loading. Check the game script or reload this page.';
+    }
+  });
+  window.addEventListener('error', event => {
+    if (event.message) status.textContent = 'Game script error: ' + event.message;
+  });
+  window.addEventListener('unhandledrejection', event => {
+    const reason = event.reason && (event.reason.message || String(event.reason));
+    status.textContent = 'Game startup error: ' + (reason || 'unknown error');
+  });
+})();
+</script>
 <script type="module">
 import * as THREE from './vendor/three.module.js';
 document.documentElement.dataset.primalModuleReady='1';
@@ -1555,7 +1577,7 @@ async function startVR(){
   handInitialized=false;combatHandInitialized=false;tutorialHud=null;lobbyGroup=null;mansionLights=[];mansionSequenceActive=false;lobbyReady=false;
  }
 }
-$('enter').addEventListener('click',()=>{$('enter').dataset.vrClicked='1';startVR()});
+window.__primalStartVR=startVR;document.documentElement.dataset.primalVrHandlerReady='1';
 if(!navigator.xr)status('No WebXR detected. Open in the Meta Quest Browser over HTTPS.');
 else navigator.xr.isSessionSupported('immersive-vr').then(ok=>status(ok?'Quest VR detected. Ready to enter.':'No immersive VR headset detected.'));
 addEventListener('resize',()=>{if(camera&&renderer){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}});
