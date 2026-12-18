@@ -163,16 +163,16 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
  if(info)color=info[4];
  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,roughness:.92});
  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.7,5,9),mat);body.position.y=.94;g.add(body);
- const headGroup=new THREE.Group();headGroup.name='head';headGroup.position.y=0;
- const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),mat);head.position.set(0,1.55,-.03);headGroup.add(head);
- const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),new THREE.MeshStandardMaterial({color:0x684a41}));muzzle.position.set(0,1.45,-.27);headGroup.add(muzzle);
+ const headGroup=new THREE.Group();headGroup.name='head';headGroup.position.set(0,1.55,-.03);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),mat);head.position.set(0,0,0);headGroup.add(head);
+ const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),new THREE.MeshStandardMaterial({color:0x684a41}));muzzle.position.set(0,-.10,-.24);headGroup.add(muzzle);
  for(const side of [-1,1]){
   const eye=new THREE.Mesh(new THREE.SphereGeometry(.043,8,8),new THREE.MeshStandardMaterial({color:0xffe6bf}));
-  eye.position.set(side*.105,1.61,-.275);headGroup.add(eye);
+  eye.position.set(side*.105,.06,-.245);headGroup.add(eye);
   const pupil=new THREE.Mesh(new THREE.SphereGeometry(.02,8,8),new THREE.MeshBasicMaterial({color:0x111111}));
-  pupil.position.set(side*.105,1.61,-.31);headGroup.add(pupil);
+  pupil.position.set(side*.105,.06,-.28);headGroup.add(pupil);
   const ear=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),mat);
-  ear.position.set(side*.28,1.57,-.015);headGroup.add(ear);
+  ear.position.set(side*.28,.02,.015);headGroup.add(ear);
  }
  g.add(headGroup);
  const arms={};
@@ -186,7 +186,7 @@ function makeLeglessCharacter(color=0x9c6a48,monsterIndex=-1){
   const accent=new THREE.MeshStandardMaterial({color:0xc8ff75,roughness:.7});
   if([1,9,16,18].includes(monsterIndex)){
    const hornGeo=new THREE.ConeGeometry(.12,.34,7);
-   for(const side of [-1,1]){const horn=new THREE.Mesh(hornGeo,mat);horn.position.set(side*.18,1.83,-.02);headGroup.add(horn)}
+   for(const side of [-1,1]){const horn=new THREE.Mesh(hornGeo,mat);horn.position.set(side*.18,.28,.01);headGroup.add(horn)}
   }
   if([5,8,13,18].includes(monsterIndex)){
    const ring=new THREE.Mesh(new THREE.TorusGeometry(.36,.055,7,18),accent);ring.position.y=1.57;g.add(ring);
