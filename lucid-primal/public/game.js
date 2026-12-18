@@ -555,7 +555,9 @@ function makeUndergroundIndustrialLobby(){
 
  // Outer walls and open archways linking each sector to the central atrium.
  wall(-38,-26.75,.55,wallH,34.5);wall(-38,13.75,.55,wallH,36.5);
- wall(38,-26.75,.55,wallH,34.5);wall(38,13.75,.55,wallH,36.5);
+ wall(38,-26.75,.55,wallH,34.5);
+ // Split the east wall to create a second, dedicated opening straight into Cave Transit.
+ wall(38,1.3125,.55,wallH,11.625);wall(38,20.9375,.55,wallH,22.125);
  wall(-66,-7,.55,wallH,50);wall(66,-12.4375,.55,wallH,39.125);wall(66,13.9375,.55,wallH,8.125);
  wall(-52,-32,28,wallH,.55);wall(-52,18,28,wallH,.55);
  wall(52,-32,28,wallH,.55);wall(52,18,28,wallH,.55);
@@ -609,7 +611,8 @@ function makeUndergroundIndustrialLobby(){
  makeIndustrialDoor(3,38,-7,1,'Research');
  gate(4,0,-44,7.8,'Security / Power',1);
  gate(5,0,32,7.8,'Medical / Testing',-1);
- makeIndustrialDoor(6,66,8.5,1,'Cave Transit');
+ makeIndustrialDoor(6,66,8.5,1,'Cave Airlock');
+ makeIndustrialDoor(7,38,8.5,1,'Cave Sector Entrance');
 
  // WEST: specimen containment. Four sealed glass bays with warning lamps and tanks.
  sign('SECTOR 01 · CONTAINMENT','AUTHORIZED PERSONNEL ONLY',-52,-1.85,-31,0,5.5);
@@ -637,7 +640,8 @@ function makeUndergroundIndustrialLobby(){
  // EAST: research and analysis wing with work benches, monitors and specimen cylinders.
  sign('SECTOR 02 · RESEARCH','BIOLOGY / MATERIALS / ANALYSIS',52,-1.85,-31,0,5.5);
  for(let row=0;row<3;row++){
-  const z=-23+row*16;
+  // Keep the southern research row clear of the straight cave-transit lane.
+  const z=row===2?15.2:-23+row*16;
   for(let col=0;col<2;col++){
    const x=44+col*13;
    industrialBox(null,x,floorY+.88,z,4.6,.18,2.1,0x303a3d,.6,.46,false);
@@ -650,7 +654,7 @@ function makeUndergroundIndustrialLobby(){
   tank(60,z,.62,0x83d9ec);
  }
  // Research server racks with small status lights.
- for(let i=0;i<5;i++){
+ for(let i=0;i<4;i++){
   const z=-24+i*9,x=63;
   industrialBox(null,x,floorY+1.48,z,1.25,2.9,2.4,0x20292b,.68,.44,false);
   for(let row=0;row<5;row++){
@@ -660,15 +664,30 @@ function makeUndergroundIndustrialLobby(){
  }
 
 
- // SECTOR 05: a dedicated route from the facility into the caves.
- sign('SECTOR 05 · CAVE TRANSIT','DIRECT ACCESS · CRYSTAL CAVERNS',52,floorY+4.45,16.15,Math.PI,6.6);
- strip(54,8.5,22,.22,0x55c9d8);
- for(const z of [6.8,10.2]){
-  industrialBox(null,62.2,floorY+1.85,z,.42,3.7,.42,0x354447,.72,.42,false);
-  const beacon=new THREE.PointLight(0x55dce8,.72,7,2);
-  beacon.position.set(62.2,floorY+3.45,z);scene.add(beacon);
+ // SECTOR 05: a dedicated, straight-through route from the main atrium to the caves.
+ sign('SECTOR 05 · CAVE ACCESS','STRAIGHT ROUTE · CRYSTAL CAVERNS',52,floorY+4.45,16.15,Math.PI,7.2);
+ strip(53,8.5,26,.22,0x55c9d8);
+ strip(53,6.25,26,.10,0x276d76);strip(53,10.75,26,.10,0x276d76);
+ for(const x of [42,48,54,60,66,72,78,84,90]){
+  const arrow=new THREE.Mesh(new THREE.ConeGeometry(.34,.72,3),glowCyan);
+  arrow.rotation.z=-Math.PI/2;arrow.position.set(x,floorY+.105,8.5);scene.add(arrow);
  }
- sign('CAVE AIRLOCK','OPEN THE DOOR TO ENTER',62.8,floorY+4.2,12.95,Math.PI/2,4.4);
+ const caveArchMat=new THREE.MeshStandardMaterial({color:0x26373a,metalness:.7,roughness:.36,emissive:0x0d525b,emissiveIntensity:.42});
+ const caveArchGlow=new THREE.MeshStandardMaterial({color:0x6ce8ed,emissive:0x35c9d4,emissiveIntensity:1.55,metalness:.2,roughness:.3});
+ const caveAccessArch=x=>{
+  for(const z of [5.0,12.0]){
+   const post=new THREE.Mesh(new THREE.BoxGeometry(.24,4.15,.24),caveArchMat);
+   post.position.set(x,floorY+2.075,z);post.castShadow=true;scene.add(post);
+   const beacon=new THREE.PointLight(0x55dce8,.78,8,2);beacon.position.set(x-.12,floorY+3.25,z);scene.add(beacon);
+  }
+  const lintel=new THREE.Mesh(new THREE.BoxGeometry(.28,.3,7.25),caveArchMat);
+  lintel.position.set(x,floorY+4.12,8.5);scene.add(lintel);
+  const lightBar=new THREE.Mesh(new THREE.BoxGeometry(.1,.11,6.9),caveArchGlow);
+  lightBar.position.set(x-.16,floorY+4.12,8.5);scene.add(lightBar);
+ };
+ caveAccessArch(37.35);caveAccessArch(64.65);
+ sign('CAVE TRANSIT','FOLLOW THE CYAN LIGHTS',36.2,floorY+4.95,8.5,Math.PI/2,5.8);
+ sign('CAVE AIRLOCK','OPEN TO ENTER CRYSTAL CAVERNS',64.2,floorY+4.7,8.5,-Math.PI/2,5.2);
 
  const makeCaveFloor=(x,z,w,d,color)=>{
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({color,roughness:.98,metalness:.02}));
