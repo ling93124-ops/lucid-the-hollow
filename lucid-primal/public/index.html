@@ -76,6 +76,9 @@ const colliders=[],movementSurfaces=[],remotePlayers=new Map(),hands=[],boardTar
 const HAND_CONTACT_RADIUS=1.08,contactBox=new THREE.Box3(),contactPoint=new THREE.Vector3(),contactDelta=new THREE.Vector3();
 const handLocalScratch=[new THREE.Vector3(),new THREE.Vector3()];
 let computerPage='play',computerScreen=null,lobbyGroup=null;
+let hatchAssembly=null,hatchPanelPivot=null,hatchLabel=null,hatchOpen=false,industrialDoors=[];
+const HATCH={x:0,z:-5.72,halfWidth:1.18,halfDepth:1.08};
+const UNDERGROUND_FLOOR=-6.15;
 const PORTAL_DESTINATIONS=[{title:'THE SHOP',page:'shop',x:-9,z:-12,color:0xc8ff75},{title:'THE CAVES',page:'caves',x:9,z:-12,color:0x83baff},{title:'PLAY',page:'play',x:0,z:-16,color:0xd9a6ff}];
 let mansionLights=[],mansionAmbientLight=null,mansionMoonLight=null;
 let tutorialActive=false,tutorialStep=0,tutorialTime=0,tutorialStageTime=0,tutorialStartPosition=new THREE.Vector3();
@@ -185,7 +188,11 @@ function mansionBlock(x,y,z,w,h,d,color,collide=true,roughness=.95){
 function makeMansionEnvironment(){
  const stone=0x34383a,stoneDark=0x22292a,wood=0x302318,woodLight=0x4b3321;
  // Wide stone foundation, walkable courtyard and a tall, timber-framed mansion shell.
- mansionBlock(0,-.13,-7,29,.28,23,stoneDark,false);
+ const hx=HATCH.halfWidth+.14,hz0=HATCH.z-HATCH.halfDepth-.14,hz1=HATCH.z+HATCH.halfDepth+.14;
+ mansionBlock(0,-.13,(-18.5+hz0)/2,29,.28,hz0+18.5,stoneDark,false);
+ mansionBlock(0,-.13,(hz1+4.5)/2,29,.28,4.5-hz1,stoneDark,false);
+ mansionBlock((-14.5-hx)/2,-.13,(hz0+hz1)/2,14.5-hx,.28,hz1-hz0,stoneDark,false);
+ mansionBlock((hx+14.5)/2,-.13,(hz0+hz1)/2,14.5-hx,.28,hz1-hz0,stoneDark,false);
  mansionBlock(-14,2.35,-7,.9,4.7,22,stone,true);
  mansionBlock(14,2.35,-7,.9,4.7,22,stone,true);
  mansionBlock(0,2.35,-18,28.8,4.7,.9,stone,true);
@@ -319,16 +326,254 @@ function updateTutorial(dt){
  updateMansionSequence(dt);
  if(tutorialHudTimer>0){tutorialHudTimer-=dt;if(tutorialHudTimer<=0&&tutorialHud)tutorialHud.visible=false}
 }
+
+function industrialBox(parent,x,y,z,w,h,d,color,metalness=0,roughness=.86,solid=false){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,metalness,roughness}));
+ mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;
+ (parent||scene).add(mesh);
+ if(solid)colliders.push(mesh);
+ return mesh;
+}
+function updateHatchSign(){
+ if(!hatchLabel)return;
+ const old=hatchLabel.material.map;
+ hatchLabel.material.map=makeTextTexture([hatchOpen?'HATCH OPEN':'OPEN HATCH',hatchOpen?'DESCEND BELOW':'PRESS TRIGGER'],384,180);
+ hatchLabel.material.needsUpdate=true;old?.dispose();
+}
+function makeHatchEntrance(){
+ hatchAssembly=new THREE.Group();hatchAssembly.position.set(HATCH.x,0,HATCH.z);scene.add(hatchAssembly);
+ const frameMat=new THREE.MeshStandardMaterial({color:0x343b3c,metalness:.72,roughness:.48});
+ const lidMat=new THREE.MeshStandardMaterial({color:0x202829,metalness:.68,roughness:.55});
+ // A small steel service hatch sits in the original mansion floor, with a real openable lid.
+ const frameParts=[
+  [0,.025,-1.13,2.55,.14,.16], [0,.025,1.13,2.55,.14,.16],
+  [-1.2,.025,0,.16,.14,2.25], [1.2,.025,0,.16,.14,2.25]
+ ];
+ frameParts.forEach(([x,y,z,w,h,d])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),frameMat);m.position.set(x,y,z);hatchAssembly.add(m)});
+ hatchPanelPivot=new THREE.Group();hatchPanelPivot.position.set(-1.12,.09,-1.02);hatchAssembly.add(hatchPanelPivot);
+ const lid=new THREE.Mesh(new THREE.BoxGeometry(2.22,.13,2.02),lidMat);lid.position.set(1.11,0,1.01);lid.castShadow=true;hatchPanelPivot.add(lid);
+ for(const x of [.35,1.87]){
+  const handle=new THREE.Mesh(new THREE.BoxGeometry(.22,.07,.07),frameMat);handle.position.set(x,.105,1.65);lid.add(handle);
+ }
+ for(let i=0;i<6;i++){
+  const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.025,8),new THREE.MeshStandardMaterial({color:0x9ca5a2,metalness:.9,roughness:.3}));
+  bolt.rotation.x=Math.PI/2;bolt.position.set(-.94+(i%3)*.94,.11,-.83+Math.floor(i/3)*1.66);hatchAssembly.add(bolt);
+ }
+ // Vertical shaft walls, plus ladder rails and rungs, lead down to the lower floor.
+ const shaftY=UNDERGROUND_FLOOR/2;
+ industrialBox(null,HATCH.x-1.19,shaftY,HATCH.z,.13,6.12,2.18,0x353c3e,.18,.9,true);
+ industrialBox(null,HATCH.x+1.19,shaftY,HATCH.z,.13,6.12,2.18,0x353c3e,.18,.9,true);
+ industrialBox(null,HATCH.x,shaftY,HATCH.z-1.13,2.25,6.12,.13,0x353c3e,.18,.9,true);
+ industrialBox(null,HATCH.x,shaftY,HATCH.z+1.13,2.25,6.12,.13,0x353c3e,.18,.9,true);
+ const railMat=new THREE.MeshStandardMaterial({color:0x7d8988,metalness:.75,roughness:.38});
+ for(const x of [-.78,.78]){
+  const rail=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,5.75,8),railMat);
+  rail.position.set(HATCH.x+x,-2.95,HATCH.z+.82);rail.castShadow=true;scene.add(rail);
+ }
+ for(let i=0;i<13;i++){
+  const rung=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.52,8),railMat);
+  rung.rotation.z=Math.PI/2;rung.position.set(HATCH.x,-.52-i*.43,HATCH.z+.82);scene.add(rung);
+ }
+ const reader=new THREE.Mesh(new THREE.BoxGeometry(.82,.92,.16),new THREE.MeshStandardMaterial({color:0x252d2d,metalness:.48,roughness:.55}));
+ reader.position.set(HATCH.x+1.78,1.15,HATCH.z+.1);scene.add(reader);
+ hatchLabel=new THREE.Mesh(new THREE.PlaneGeometry(.72,.58),new THREE.MeshBasicMaterial({map:makeTextTexture(['OPEN HATCH','PRESS TRIGGER'],384,180),side:THREE.DoubleSide}));
+ hatchLabel.position.set(HATCH.x+1.78,1.18,HATCH.z+.012);scene.add(hatchLabel);
+ hatchLabel.userData.action={type:'hatchToggle'};computerTargets.push(hatchLabel);
+ updateHatchSign();
+}
+function toggleHatch(){
+ if(!hatchPanelPivot)return;
+ const inShaft=Math.abs(rig.position.x-HATCH.x)<HATCH.halfWidth&&Math.abs(rig.position.z-HATCH.z)<HATCH.halfDepth&&rig.position.y<-.25;
+ if(hatchOpen&&inShaft){status('Move clear of the hatch before closing it.');return}
+ hatchOpen=!hatchOpen;updateHatchSign();
+ status(hatchOpen?'Hatch unlocked — climb down the ladder.':'Hatch closed.');
+}
+function makeIndustrialDoor(index,x,z,side,name){
+ const wallX=x,worldFloor=UNDERGROUND_FLOOR,doorWidth=2.75,doorHeight=3.45;
+ const frameMat=new THREE.MeshStandardMaterial({color:0x252c2d,metalness:.55,roughness:.65});
+ industrialBox(null,wallX,worldFloor+doorHeight/2,z-doorWidth/2,.34,doorHeight,.18,0x6a7472,.35,.7,true);
+ industrialBox(null,wallX,worldFloor+doorHeight/2,z+doorWidth/2,.34,doorHeight,.18,0x6a7472,.35,.7,true);
+ industrialBox(null,wallX,worldFloor+doorHeight+.1,z,.38,.2,doorWidth+.2,0x202728,.45,.65,true);
+ const pivot=new THREE.Group();pivot.position.set(wallX,worldFloor,z-doorWidth/2);scene.add(pivot);
+ const panel=new THREE.Mesh(new THREE.BoxGeometry(.16,doorHeight-.12,doorWidth-.1),new THREE.MeshStandardMaterial({color:0x333d3e,metalness:.62,roughness:.5}));
+ panel.position.set(0,(doorHeight-.12)/2,(doorWidth-.1)/2);panel.castShadow=true;pivot.add(panel);
+ const stripe=new THREE.Mesh(new THREE.BoxGeometry(.18,.22,doorWidth-.18),new THREE.MeshStandardMaterial({color:0xd9ae35,metalness:.15,roughness:.7}));
+ stripe.position.set(0,1.05,(doorWidth-.1)/2);pivot.add(stripe);
+ const window=new THREE.Mesh(new THREE.BoxGeometry(.025,.75,.9),new THREE.MeshStandardMaterial({color:0x0d171a,metalness:.2,roughness:.35,emissive:0x071215}));
+ window.position.set(side*.095,2.25,(doorWidth-.1)/2);pivot.add(window);
+ const reader=new THREE.Mesh(new THREE.BoxGeometry(.18,.48,.55),new THREE.MeshStandardMaterial({color:0x1b2525,metalness:.5,roughness:.45}));
+ reader.position.set(wallX-side*.38,worldFloor+1.35,z);scene.add(reader);
+ const panelTarget=new THREE.Mesh(new THREE.PlaneGeometry(.46,.3),new THREE.MeshBasicMaterial({map:makeTextTexture(['OPEN','DOOR'],256,160),side:THREE.DoubleSide}));
+ panelTarget.position.set(wallX-side*.29,worldFloor+1.35,z);panelTarget.rotation.y=side<0?Math.PI/2:-Math.PI/2;scene.add(panelTarget);
+ panelTarget.userData.action={type:'doorToggle',index};computerTargets.push(panelTarget);
+ industrialDoors.push({name,x:wallX,z,side,pivot,open:false,angle:0,target:panelTarget});
+}
+function toggleIndustrialDoor(index){
+ const door=industrialDoors[index];if(!door)return;
+ door.open=!door.open;
+ const old=door.target.material.map;
+ door.target.material.map=makeTextTexture([door.open?'CLOSE':'OPEN',door.name.toUpperCase()],256,160);
+ door.target.material.needsUpdate=true;old?.dispose();
+ status(door.name+' '+(door.open?'opened.':'closed.'));
+}
+function makeShopPreview(id){
+ const g=new THREE.Group();
+ const gold=new THREE.MeshStandardMaterial({color:0xd7b84d,metalness:.72,roughness:.32});
+ const bone=new THREE.MeshStandardMaterial({color:0xd5cdb5,roughness:.9});
+ const green=new THREE.MeshStandardMaterial({color:0x5b8c43,roughness:.76});
+ const orange=new THREE.MeshStandardMaterial({color:0xc34b1b,metalness:.15,roughness:.55,emissive:0x351005});
+ const blue=new THREE.MeshStandardMaterial({color:0x4d9bce,metalness:.35,roughness:.42});
+ if(id==='leaf_crown'){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.34,.055,8,24),green);ring.rotation.x=Math.PI/2;g.add(ring);
+  for(let i=0;i<7;i++){const leaf=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),green);const a=i/7*Math.PI*2;leaf.scale.set(.55,1.6,.5);leaf.position.set(Math.cos(a)*.32,.1,Math.sin(a)*.32);g.add(leaf)}
+ }else if(id==='bone_necklace'){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.34,.045,8,24),bone);ring.rotation.x=Math.PI/2;g.add(ring);
+  for(let i=0;i<9;i++){const bead=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),bone);const a=i/9*Math.PI*2;bead.position.set(Math.cos(a)*.34,-.03,Math.sin(a)*.34);g.add(bead)}
+ }else if(id==='crystal_pack'){
+  const pack=new THREE.Mesh(new THREE.BoxGeometry(.52,.62,.32),blue);pack.position.y=.12;g.add(pack);
+  for(const x of [-.23,.23]){const strap=new THREE.Mesh(new THREE.BoxGeometry(.09,.65,.38),gold);strap.position.set(x,.12,.02);g.add(strap)}
+  const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.2,0),new THREE.MeshStandardMaterial({color:0x9ee7ff,metalness:.35,roughness:.2,emissive:0x0c3140}));crystal.position.set(0,.52,-.08);g.add(crystal);
+ }else if(id==='ember_mask'){
+  const mask=new THREE.Mesh(new THREE.SphereGeometry(.42,16,12),orange);mask.scale.set(1.15,.82,.32);g.add(mask);
+  const dark=new THREE.MeshStandardMaterial({color:0x151514,roughness:.95});
+  for(const x of [-.17,.17]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),dark);eye.position.set(x,.08,.28);g.add(eye)}
+  const brow=new THREE.Mesh(new THREE.BoxGeometry(.62,.07,.08),gold);brow.position.set(0,.24,.25);g.add(brow);
+ }else if(id==='ghost_aura'){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.055,8,32),new THREE.MeshBasicMaterial({color:0x8bc4ff,transparent:true,opacity:.72}));g.add(ring);
+  const inner=new THREE.Mesh(new THREE.TorusGeometry(.48,.025,8,32),new THREE.MeshBasicMaterial({color:0xd3f0ff,transparent:true,opacity:.55}));inner.rotation.y=.6;g.add(inner);
+ }else if(id==='royal_crown'){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.34,.06,8,24),gold);ring.rotation.x=Math.PI/2;g.add(ring);
+  for(let i=0;i<6;i++){const spike=new THREE.Mesh(new THREE.ConeGeometry(.075,.35,6),gold);const a=i/6*Math.PI*2;spike.position.set(Math.cos(a)*.31,.2,Math.sin(a)*.31);g.add(spike)}
+ }
+ return g;
+}
+function makeShopShowcases(){
+ COSMETICS.forEach((item,i)=>{
+  const x=-14.2,z=-17.0+i*4.05;
+  const base=industrialBox(lobbyGroup,x,.28,z,1.35,.48,1.35,0x343d3d,.42,.55,false);
+  const trim=industrialBox(lobbyGroup,x,.54,z,1.42,.07,1.42,0x727d7b,.55,.42,false);
+  const preview=makeShopPreview(item.id);preview.position.set(x,1.05,z);preview.scale.setScalar(.82);lobbyGroup.add(preview);
+  const currency=item.currency==='lucidCoins'?'LC':item.currency==='hollowCoins'?'HC':'LD';
+  const plaque=new THREE.Mesh(new THREE.PlaneGeometry(1.45,.42),new THREE.MeshBasicMaterial({map:makeTextTexture([item.name.toUpperCase(),item.price+' '+currency],384,180),side:THREE.DoubleSide}));
+  plaque.position.set(x,.78,z+.76);lobbyGroup.add(plaque);
+  const buy=new THREE.Mesh(new THREE.PlaneGeometry(1.24,.3),new THREE.MeshBasicMaterial({map:makeTextTexture(['BUY / EQUIP'],320,140),side:THREE.DoubleSide}));
+  buy.position.set(x,.43,z+.76);buy.userData.action={type:'cosmetic',id:item.id};lobbyGroup.add(buy);computerTargets.push(buy);
+ });
+}
+function makeVotingBoard(title,x,y,z,rotationY,entries){
+ const board=new THREE.Group();board.position.set(x,y,z);board.rotation.y=rotationY;lobbyGroup.add(board);
+ const frame= new THREE.Mesh(new THREE.BoxGeometry(6.1,2.7,.22),new THREE.MeshStandardMaterial({color:0x101617,metalness:.55,roughness:.52}));
+ board.add(frame);
+ const screen=new THREE.Mesh(new THREE.PlaneGeometry(5.78,2.43),new THREE.MeshBasicMaterial({map:makeTextTexture([title,'POINT AT A TILE AND PRESS TRIGGER','SET YOUR PICK, THEN SUBMIT VOTE'],768,320),side:THREE.DoubleSide}));
+ screen.position.z=.122;board.add(screen);
+ entries.forEach((entry,i)=>{
+  const col=i%4,row=Math.floor(i/4),bx=-2.16+col*1.44,by=.47-row*.82;
+  const button=new THREE.Mesh(new THREE.PlaneGeometry(1.3,.66),new THREE.MeshBasicMaterial({map:makeTextTexture([entry.label],320,160),side:THREE.DoubleSide}));
+  button.position.set(bx,by,.132);button.userData.action=entry.action;board.add(button);computerTargets.push(button);
+ });
+}
+function makeUndergroundIndustrialLobby(){
+ lobbyGroup.position.y=UNDERGROUND_FLOOR;
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(34,32),new THREE.MeshStandardMaterial({color:0x3c4142,roughness:.92}));
+ floor.rotation.x=-Math.PI/2;floor.position.set(0,UNDERGROUND_FLOOR,-6.5);floor.receiveShadow=true;scene.add(floor);floor.userData.movementSurface=true;colliders.push(floor);
+ // Heavy concrete bunker shell below the mansion.
+ industrialBox(null,0,UNDERGROUND_FLOOR+2.9,-22.5,34,5.8,.55,0x424748,.06,.95,true);
+ industrialBox(null,0,UNDERGROUND_FLOOR+2.9,9.5,34,5.8,.55,0x424748,.06,.95,true);
+ industrialBox(null,-17,UNDERGROUND_FLOOR+2.9,-6.5,.55,5.8,32,0x424748,.06,.95,true);
+ industrialBox(null,17,UNDERGROUND_FLOOR+2.9,-6.5,.55,5.8,32,0x424748,.06,.95,true);
+ // Concrete ceiling tiles leave a real vertical opening above the hatch shaft.
+ const hx=1.42,z0=HATCH.z-1.22,z1=HATCH.z+1.22;
+ const ceilingTiles=[
+  [0,(-22.5+z0)/2,34,z0+22.5],[0,(z1+9.5)/2,34,9.5-z1],
+  [(-17-hx)/2,HATCH.z,17-hx,z1-z0],[(hx+17)/2,HATCH.z,17-hx,z1-z0]
+ ];
+ ceilingTiles.forEach(([x,z,w,d])=>industrialBox(null,x,-.42,z,w,.3,d,0x303738,.18,.78,false));
+ // Structural rails, square columns, ducts and bright rectangular ceiling luminaires.
+ for(const x of [-8.8,0,8.8]){
+  industrialBox(null,x,-.78,-6.5,.2,.26,30,0x171f20,.58,.48,false);
+  for(const z of [-17,-10,-3,4]){
+   industrialBox(null,x,UNDERGROUND_FLOOR+2.75,z,.5,5.5,.5,0x252e2f,.4,.7,true);
+  }
+ }
+ for(const z of [-17,-12,-7,-2,3]){
+  industrialBox(null,0,-.76,z,31,.18,.18,0x1a2324,.65,.5,false);
+ }
+ for(const [x,z] of [[-7.5,-17],[0,-17],[7.5,-17],[-7.5,-7],[0,-7],[7.5,-7],[-7.5,3],[0,3],[7.5,3]]){
+  const lightPanel=industrialBox(null,x,-.23,z,2.7,.08,.82,0xdbe6e7,.15,.32,false);
+  lightPanel.material.emissive=new THREE.Color(0x9baeb0);lightPanel.material.emissiveIntensity=.85;
+  const light=new THREE.PointLight(0xdce9ee,1.5,12,2);light.position.set(x,-.72,z);scene.add(light);
+ }
+ // Main hall wall divisions and two side bays: the west bay becomes the cosmetic shop.
+ for(const side of [-1,1]){
+  const x=side*9.5;
+  industrialBox(null,x,UNDERGROUND_FLOOR+2.75,-15.25,.32,5.5,13.5,0x555d5d,.05,.92,true);
+  industrialBox(null,x,UNDERGROUND_FLOOR+2.75,2,.32,5.5,15,0x555d5d,.05,.92,true);
+  for(const z of [-20,-3]){
+   industrialBox(null,side*13.2,UNDERGROUND_FLOOR+2.75,z,7,5.5,.3,0x4c5556,.04,.94,true);
+  }
+  industrialBox(null,side*13.2,UNDERGROUND_FLOOR+2.75,-11.5,7,5.5,.3,0x4c5556,.04,.94,true);
+  industrialBox(null,side*13.2,UNDERGROUND_FLOOR+2.75,-2.5,7,5.5,.3,0x4c5556,.04,.94,true);
+ }
+ makeIndustrialDoor(0,-9.5,-7,-1,'Shop');
+ makeIndustrialDoor(1,9.5,-7,1,'Storage');
+ // West-side display cases; the east bay is an industrial storage room.
+ makeShopShowcases();
+ for(let i=0;i<5;i++){
+  const shelfX=12.3+(i%2)*2.3,shelfZ=-15.8+Math.floor(i/2)*5.2;
+  industrialBox(null,shelfX,UNDERGROUND_FLOOR+1.05,shelfZ,1.75,.16,2.1,0x343b3b,.38,.7,false);
+  industrialBox(null,shelfX,UNDERGROUND_FLOOR+2.05,shelfZ,1.75,.13,2.1,0x343b3b,.38,.7,false);
+  industrialBox(null,shelfX,UNDERGROUND_FLOOR+.55,shelfZ,1.9,.95,2.25,0x515451,.1,.9,false);
+ }
+ for(const [x,z] of [[11.3,-17.4],[14.5,-17.3],[15,-11.6],[11.3,-5.7],[14.7,-3.9]]){
+  const crate=industrialBox(null,x,UNDERGROUND_FLOOR+.58,z,1.05,1.15,1.05,0x49453b,.08,.92,false);
+  const band=industrialBox(null,x,UNDERGROUND_FLOOR+.62,z,1.08,.12,1.08,0x8b792f,.22,.75,false);
+ }
+ // Wall-mounted voting boards sit around the perimeter of the main hall.
+ makeVotingBoard('BE THE MONSTER / GAME MODES',-4.5,2.95,-22.15,0,MODES.map(m=>({label:m[0].toUpperCase(),action:{type:'setMode',mode:m[1]}})));
+ makeVotingBoard('MAP SELECTION',4.5,2.95,-22.15,0,MAPS.map(m=>({label:m.toUpperCase(),action:{type:'setMap',map:m}})));
+ makeVotingBoard('SUBMIT YOUR VOTE',0,2.95,9.05,Math.PI,[{label:'SUBMIT VOTE',action:{type:'vote'}},{label:'PLAY MENU',action:{type:'page',page:'play'}}]);
+ // Industrial safety details, warning stripes, pipework and wall lights.
+ for(const side of [-1,1]){
+  industrialBox(null,side*8.95,UNDERGROUND_FLOOR+.07,-6.5,.12,.08,27,0xd5b13a,.05,.7,false);
+  industrialBox(null,side*8.75,UNDERGROUND_FLOOR+.07,-6.5,.12,.08,27,0x151919,.05,.7,false);
+ }
+ for(const x of [-15.5,-10.5,10.5,15.5]){
+  industrialBox(null,x,-1.1,-6.5,.12,.12,28,0x5c6665,.55,.5,false);
+  for(const z of [-15,-5,5]){
+   const beacon=new THREE.PointLight(x<0?0xd4e5e8:0xffbd63,.45,6,2);beacon.position.set(x,-2.4,z);scene.add(beacon);
+  }
+ }
+ updateComputerScreen();
+}
+function updateHatchAndDoors(dt){
+ if(hatchPanelPivot){
+  const target=hatchOpen?-1.34:0;
+  hatchPanelPivot.rotation.x+= (target-hatchPanelPivot.rotation.x)*Math.min(1,dt*4.2);
+ }
+ industrialDoors.forEach(door=>{
+  const target=door.open?(door.side<0?-1.25:1.25):0;
+  door.angle+=(target-door.angle)*Math.min(1,dt*4.0);
+  door.pivot.rotation.y=door.angle;
+ });
+}
+
 function makeArena(){
  scene.background=new THREE.Color(0x030907);scene.fog=new THREE.FogExp2(0x07100c,.026);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({color:0x17211a,roughness:1}));
- floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=-.04;scene.add(floor);
- floor.userData.movementSurface=true;colliders.push(floor);
+ const floorMaterial=new THREE.MeshStandardMaterial({color:0x17211a,roughness:1});
+ const hx=HATCH.halfWidth+.16,hz0=HATCH.z-HATCH.halfDepth-.16,hz1=HATCH.z+HATCH.halfDepth+.16;
+ const floorTiles=[
+  [0,(-45+hz0)/2,90,hz0+45],
+  [0,(hz1+45)/2,90,45-hz1],
+  [(-45-hx)/2,HATCH.z,45-hx,hz1-hz0],
+  [(hx+45)/2,HATCH.z,45-hx,hz1-hz0]
+ ];
+ floorTiles.forEach(([x,z,w,d])=>{const floor=new THREE.Mesh(new THREE.PlaneGeometry(w,d),floorMaterial);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.set(x,-.04,z);scene.add(floor);floor.userData.movementSurface=true;colliders.push(floor)});
  mansionAmbientLight=new THREE.HemisphereLight(0x879aab,0x111912,.7);scene.add(mansionAmbientLight);
  mansionMoonLight=new THREE.DirectionalLight(0xa6c2df,.62);mansionMoonLight.position.set(-8,18,9);mansionMoonLight.castShadow=true;mansionMoonLight.shadow.mapSize.set(1024,1024);scene.add(mansionMoonLight);
  makeMansionEnvironment();
+ makeHatchEntrance();
  lobbyGroup=new THREE.Group();scene.add(lobbyGroup);
- makeComputer();addLobbyDestinations();
+ makeComputer();addLobbyDestinations();makeUndergroundIndustrialLobby();
  lobbyGroup.visible=!tutorialActive;
  const ring=new THREE.Mesh(new THREE.RingGeometry(1.2,1.28,48),new THREE.MeshBasicMaterial({color:0xc8ff75,side:THREE.DoubleSide}));
  ring.rotation.x=-Math.PI/2;ring.position.set(0,.015,-5.7);lobbyGroup.add(ring);
@@ -351,28 +596,34 @@ function makeComputerButton(label,x,y,w,action){
  return addComputerTarget(mesh,action,true);
 }
 function makeComputer(){
- // A compact physical terminal with a screen, stand, desk and a tactile three-key keyboard.
- const deskTop=new THREE.Mesh(new THREE.BoxGeometry(3.55,.16,1.25),new THREE.MeshStandardMaterial({color:0x343d3a,metalness:.25,roughness:.7}));
- deskTop.position.set(0,1.05,-5.2);deskTop.castShadow=true;lobbyGroup.add(deskTop);
- const stem=new THREE.Mesh(new THREE.BoxGeometry(.22,.85,.22),new THREE.MeshStandardMaterial({color:0x5d6862,metalness:.5,roughness:.4}));
- stem.position.set(0,1.55,-5.72);lobbyGroup.add(stem);
- const frame=new THREE.Mesh(new THREE.BoxGeometry(3.25,2.12,.2),new THREE.MeshStandardMaterial({color:0x1b2521,metalness:.4,roughness:.4}));
- frame.position.set(0,2.48,-5.72);frame.castShadow=true;lobbyGroup.add(frame);
- computerScreen=new THREE.Mesh(new THREE.PlaneGeometry(3.02,1.88),new THREE.MeshBasicMaterial({map:makeTextTexture(['LUCID TERMINAL','Choose a section','PLAY · SHOP · CAVES']),side:THREE.DoubleSide}));
- computerScreen.position.set(0,2.48,-5.605);lobbyGroup.add(computerScreen);
- // The three screen tabs are physical, controller-clickable buttons.
- [['PLAY',-1.13,'play'],['SHOP',-.38,'shop'],['CAVES',.38,'caves'],['ADMIN',1.13,'admin']].forEach(([label,x,page])=>{
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.68,.3),new THREE.MeshBasicMaterial({map:makeTextTexture([label],384,160),side:THREE.DoubleSide}));
-  mesh.position.set(x,3.28,-5.585);addComputerTarget(mesh,{type:'page',page});
+ // A physical industrial terminal: desk, monitor, room-code display and a controller-clickable key deck.
+ const deskTop=new THREE.Mesh(new THREE.BoxGeometry(4.2,.18,1.72),new THREE.MeshStandardMaterial({color:0x30393a,metalness:.48,roughness:.58}));
+ deskTop.position.set(0,1.02,-5.15);deskTop.castShadow=true;lobbyGroup.add(deskTop);
+ for(const x of [-1.65,1.65]){
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(.16,1.0,.16),new THREE.MeshStandardMaterial({color:0x252d2e,metalness:.62,roughness:.48}));
+  leg.position.set(x,.49,-5.15);lobbyGroup.add(leg);
+ }
+ const stem=new THREE.Mesh(new THREE.BoxGeometry(.24,.78,.24),new THREE.MeshStandardMaterial({color:0x65706e,metalness:.62,roughness:.38}));
+ stem.position.set(0,1.53,-5.8);lobbyGroup.add(stem);
+ const frame=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.25,.24),new THREE.MeshStandardMaterial({color:0x151c1d,metalness:.55,roughness:.42}));
+ frame.position.set(0,2.53,-5.8);frame.castShadow=true;lobbyGroup.add(frame);
+ computerScreen=new THREE.Mesh(new THREE.PlaneGeometry(3.52,1.96),new THREE.MeshBasicMaterial({map:makeTextTexture(['PRIMAL CONTROL TERMINAL','ROOM CODE: LOADING','PLAY · SHOP · CAVES · ADMIN']),side:THREE.DoubleSide}));
+ computerScreen.position.set(0,2.53,-5.665);lobbyGroup.add(computerScreen);
+ [['PLAY',-1.35,'play'],['SHOP',-.45,'shop'],['CAVES',.45,'caves'],['ADMIN',1.35,'admin']].forEach(([label,x,page])=>{
+  const key=new THREE.Mesh(new THREE.BoxGeometry(.76,.11,.32),new THREE.MeshStandardMaterial({color:0x4c5857,metalness:.42,roughness:.48}));
+  key.position.set(x,3.1,-5.6);lobbyGroup.add(key);
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(.68,.25),new THREE.MeshBasicMaterial({map:makeTextTexture([label],320,140),side:THREE.DoubleSide}));
+  top.position.set(x,3.16,-5.59);addComputerTarget(top,{type:'page',page});
  });
- // Physical keyboard keys mirror the three screen sections.
- const keys=[['1 · PLAY',-.82,'play'],['2 · SHOP',0,'shop'],['3 · CAVES',.82,'caves']];
- keys.forEach(([label,x,page])=>{
-  const key=new THREE.Mesh(new THREE.BoxGeometry(.68,.1,.42),new THREE.MeshStandardMaterial({color:0x56635d,metalness:.2,roughness:.55}));
-  key.position.set(x,1.18,-4.95);key.castShadow=true;lobbyGroup.add(key);
-  const top=new THREE.Mesh(new THREE.PlaneGeometry(.58,.31),new THREE.MeshBasicMaterial({map:makeTextTexture([label],384,160),side:THREE.DoubleSide}));
-  top.rotation.x=-Math.PI/2;top.position.set(x,1.235,-4.95);
-  addComputerTarget(top,{type:'page',page});
+ const keyboardKeys=[
+  ['PLAY',-1.43,-4.75,{type:'page',page:'play'}],['SHOP',-.48,-4.75,{type:'page',page:'shop'}],['CAVES',.48,-4.75,{type:'page',page:'caves'}],['ADMIN',1.43,-4.75,{type:'page',page:'admin'}],
+  ['MODE +',-1.43,-4.16,{type:'nextMode'}],['MAP +',-.48,-4.16,{type:'nextMap'}],['VOTE',.48,-4.16,{type:'vote'}],['BACK',1.43,-4.16,{type:'page',page:'play'}]
+ ];
+ keyboardKeys.forEach(([label,x,z,action])=>{
+  const cap=new THREE.Mesh(new THREE.BoxGeometry(.82,.14,.42),new THREE.MeshStandardMaterial({color:0x566260,metalness:.28,roughness:.5}));
+  cap.position.set(x,1.19,z);cap.castShadow=true;lobbyGroup.add(cap);
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(.72,.32),new THREE.MeshBasicMaterial({map:makeTextTexture([label],320,140),side:THREE.DoubleSide}));
+  top.rotation.x=-Math.PI/2;top.position.set(x,1.265,z);addComputerTarget(top,action);
  });
  updateComputerScreen();
 }
@@ -395,7 +646,7 @@ function updateComputerScreen(){
  if(!computerScreen)return;
  clearComputerDynamicTargets();
  const balance='LC '+(profile.lucidCoins||0)+'  HC '+(profile.hollowCoins||0)+'  LD '+(profile.lucidDiamonds||0);
- let lines=['LUCID MANSION TERMINAL',balance,'ROOM '+(room?.code||'SOLO')+' · '+(room?.players?.length||1)+'/12'];
+ let lines=['PRIMAL UNDERGROUND TERMINAL',balance,'ROOM CODE '+(room?.code||'SOLO')+' · '+(room?.players?.length||1)+'/12 PLAYERS'];
  if(computerPage==='play'){
   lines.push('MODE: '+mode.toUpperCase(),'MAP: '+map,'Choose a mode and map, then submit your vote.');
   makeComputerButton('NEXT MODE',-.92,2.45,1.0,{type:'nextMode'});
@@ -697,7 +948,7 @@ function makeRemote(p){
   if(g)scene.remove(g);
   g=createAvatarFor({...p,role:desiredRole,selectedMonster:desiredMonster});scene.add(g);remotePlayers.set(p.id,g);
  }
- if(!g.userData.targetPosition)g.position.set(p.x,Math.max(0,p.y-1.6),p.z);
+ if(!g.userData.targetPosition)g.position.set(p.x,p.y-1.6,p.z);
  setRemoteTargets(g,p);
  g.rotation.y=Number.isFinite(Number(p.yaw))?Number(p.yaw):0;
  if(g.userData.currentHands)updateAvatarArms(g,g.userData.currentHands,.8);
@@ -732,7 +983,7 @@ function updateAvatarArms(avatar,worldHands,smoothing=1){
  }
 }
 function setRemoteTargets(g,p){
- g.userData.targetPosition=new THREE.Vector3(Number(p.x)||0,Math.max(0,(Number(p.y)||1.6)-1.6),Number(p.z)||0);
+ g.userData.targetPosition=new THREE.Vector3(Number(p.x)||0,(Number(p.y)||1.6)-1.6,Number(p.z)||0);
  g.userData.targetYaw=Number.isFinite(Number(p.yaw))?Number(p.yaw):0;
  if(Array.isArray(p.hands)&&p.hands.length===2){
   g.userData.targetHands=p.hands.map(h=>new THREE.Vector3(Number(h.x)||0,Number(h.y)||0,Number(h.z)||0));
@@ -862,9 +1113,13 @@ function handleBoardInput(){
      const idx=MODES.findIndex(x=>x[1]===mode);mode=MODES[(idx+1+MODES.length)%MODES.length][1];updateComputerScreen();
     }else if(action.type==='nextMap'){
      const idx=MAPS.indexOf(map);map=MAPS[(idx+1+MAPS.length)%MAPS.length];updateComputerScreen();
-    }else if(action.type==='vote'){
+    }else if(action.type==='setMode'){mode=action.mode;updateComputerScreen();status('Mode selected: '+mode.replaceAll('_',' ').toUpperCase());}
+    else if(action.type==='setMap'){map=action.map;updateComputerScreen();status('Map selected: '+map);}
+    else if(action.type==='vote'){
      send('vote',{mode,map});status('Vote submitted: '+mode+' · '+map);updateComputerScreen();
-    }else if(action.type==='cosmetic')purchaseCosmetic(action.id);
+    }else if(action.type==='hatchToggle')toggleHatch();
+    else if(action.type==='doorToggle')toggleIndustrialDoor(action.index);
+    else if(action.type==='cosmetic')purchaseCosmetic(action.id);
     else if(action.type==='caveItem')purchaseCaveItem(action.id);
     else if(action.type==='adminDigit')enterAdminDigit(action.digit);
     else if(action.type==='adminBack'){
@@ -1034,7 +1289,16 @@ function handPushAndPhysics(dt){
  if(rig.position.x>19.5){rig.position.x=19.5;velocity.x=Math.min(0,velocity.x)}
  if(rig.position.z<-19.5){rig.position.z=-19.5;velocity.z=Math.max(0,velocity.z)}
  if(rig.position.z>19.5){rig.position.z=19.5;velocity.z=Math.min(0,velocity.z)}
- if(rig.position.y<=0){
+ const previousPosition=arguments.length?null:null;
+ const insideShaft=Math.abs(rig.position.x-HATCH.x)<HATCH.halfWidth&&Math.abs(rig.position.z-HATCH.z)<HATCH.halfDepth;
+ const belowGround=rig.position.y<-.35;
+ if(belowGround|| (hatchOpen&&insideShaft)){
+  if(belowGround&&rig.position.y>-.48&&!(hatchOpen&&insideShaft)){rig.position.y=-.48;velocity.y=Math.min(0,velocity.y)}
+  if(rig.position.y<=UNDERGROUND_FLOOR){rig.position.y=UNDERGROUND_FLOOR;if(velocity.y<0)velocity.y=0;grounded=true;const drag=Math.exp(-2.2*dt);velocity.x*=drag;velocity.z*=drag}
+  else grounded=false;
+  rig.position.x=THREE.MathUtils.clamp(rig.position.x,-16.3,16.3);
+  rig.position.z=THREE.MathUtils.clamp(rig.position.z,-22.0,9.0);
+ }else if(rig.position.y<=0){
   rig.position.y=0;if(velocity.y<0)velocity.y=0;grounded=true;
   const groundDrag=Math.exp(-2.2*dt);velocity.x*=groundDrag;velocity.z*=groundDrag;
  }else grounded=false;
@@ -1044,6 +1308,7 @@ function startRenderLoop(){
  renderer.setAnimationLoop((time,frame)=>{
   const dt=Math.min(clock.getDelta(),.04);if(renderer.xr.isPresenting)awardPlayXP(dt);
   if(renderer.xr.isPresenting){handleBoardInput();handleCombatInput(dt);handPushAndPhysics(dt);updateLooseParts(dt);updateTutorial(dt)}
+  updateHatchAndDoors(dt);
   moveAccumulator+=dt;
   if(moveAccumulator>.08&&renderer.xr.isPresenting){
    moveAccumulator=0;
@@ -1054,7 +1319,7 @@ function startRenderLoop(){
   if(localAvatar&&renderer.xr.isPresenting){
    setFirstPersonAvatarView(localAvatar);
    const head=camera.getWorldPosition(new THREE.Vector3());
-   localAvatar.position.set(head.x,Math.max(0,head.y-1.55),head.z);
+   localAvatar.position.set(head.x,head.y-1.55,head.z);
    const forward=camera.getWorldDirection(new THREE.Vector3());
    localAvatar.rotation.y=Math.atan2(-forward.x,-forward.z);
    localAvatar.updateMatrixWorld(true);
@@ -1100,7 +1365,7 @@ async function startVR(){
   makeArena();cacheMovementSurfaces();
   localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});
   scene.add(localAvatar);syncRoomAvatars();setupControllers();
-  camera.position.set(0,0,0);rig.position.set(0,0,0, tutorialActive?16.5:-2.0);velocity.set(0,0,0);handInitialized=false;combatHandInitialized=false;
+  camera.position.set(0,0,0);rig.position.set(0,0,tutorialActive?16.5:-2.0);velocity.set(0,0,0);handInitialized=false;combatHandInitialized=false;
   tutorialStartPosition.copy(rig.position);
   if(tutorialActive)setTutorialStep(0);else if(tutorialHud)tutorialHud.visible=false;
   if(!tutorialActive){lobbyReady=true;if(lobbyGroup)lobbyGroup.visible=true;}
