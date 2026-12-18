@@ -160,7 +160,7 @@ function makeArena(){
  addBox(0,2.0,-14,7,.8,3,0x566d48);addBox(-12,1.5,7,3,3,3,0x6a5941);
  addBox(12,1.1,8,4,2.2,4,0x6a5941);addBox(0,.35,9,6,.7,3,0x7d6544);
  [[-17,-15],[-15,14],[16,-14],[17,15],[-3,-18],[4,17]].forEach(p=>addTree(p[0],p[1],1.2));
- addComputer();
+ makeComputer();
  addLobbyDestinations();
  addHorrorDecals();
  const ring=new THREE.Mesh(new THREE.RingGeometry(1.2,1.28,48),new THREE.MeshBasicMaterial({color:0xc8ff75,side:THREE.DoubleSide}));
@@ -740,26 +740,43 @@ async function startVR(){
  let supported=false;try{supported=await navigator.xr.isSessionSupported('immersive-vr')}catch{}
  if(!supported){status('Immersive VR is not supported here. Use Meta Quest Browser on Quest 2/3/3S.');return}
  $('enter').disabled=true;status('Connecting to your room…');
- try{await connectRoom()}catch{$('enter').disabled=false;return}
- scene=new THREE.Scene();world=new THREE.Group();scene.add(world);
- camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,120);
- rig=new THREE.Group();scene.add(rig);rig.add(camera);
- renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
- renderer.xr.enabled=true;
- renderer.xr.setReferenceSpaceType('local-floor');
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
- document.body.innerHTML='';document.body.style.cssText='margin:0;overflow:hidden;background:#000';
- document.body.appendChild(renderer.domElement);
- scene.add(world);makeArena();cacheMovementSurfaces();localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});scene.add(localAvatar);syncRoomAvatars();setupControllers();
- // Camera height is supplied by the headset; the rig itself remains on the ground.
- camera.position.set(0,0,0);rig.position.set(0,0,0);
+ let session=null;
  try{
-  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+  await connectRoom();
+  status('Building the VR world…');
+  scene=new THREE.Scene();world=new THREE.Group();scene.add(world);
+  camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,120);
+  rig=new THREE.Group();scene.add(rig);rig.add(camera);
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
+  renderer.xr.enabled=true;
+  renderer.xr.setReferenceSpaceType('local-floor');
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  // Build everything while the launcher is still visible. A startup error can no longer strand
+  // the player on a black screen with no way to recover.
+  makeArena();cacheMovementSurfaces();
+  localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});
+  scene.add(localAvatar);syncRoomAvatars();setupControllers();
+  camera.position.set(0,0,0);rig.position.set(0,0,0);
+  status('Starting immersive VR…');
+  session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
   await renderer.xr.setSession(session);
+  // Only replace the launcher after the scene has been built and the XR session has started.
+  document.body.innerHTML='';
+  document.body.style.cssText='margin:0;overflow:hidden;background:#000';
+  document.body.appendChild(renderer.domElement);
   session.addEventListener('end',()=>location.reload());
-  status('');startRenderLoop();
- }catch(e){status('Could not start VR: '+e.message);location.reload()}
+  startRenderLoop();
+ }catch(e){
+  try{if(session&&session.active)await session.end()}catch{}
+  status('VR startup failed: '+(e?.message||String(e))+' — press ENTER VR WORLD to retry.');
+  $('enter').disabled=false;
+  try{if(ws&&ws.readyState===WebSocket.OPEN)ws.close()}catch{}
+  try{if(renderer){renderer.setAnimationLoop(null);renderer.dispose()}}catch{}
+  renderer=null;scene=null;camera=null;rig=null;world=null;localAvatar=null;
+  hands.length=0;computerTargets.length=0;computerDynamicTargets.length=0;boardTargets.length=0;
+  handInitialized=false;combatHandInitialized=false;
+ }
 }
 $('enter').addEventListener('click',startVR);
 if(!navigator.xr)status('No WebXR detected. Open in the Meta Quest Browser over HTTPS.');
