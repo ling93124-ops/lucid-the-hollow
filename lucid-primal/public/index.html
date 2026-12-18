@@ -72,7 +72,8 @@ function awardPlayXP(dt){
 renderRoster();
 const goreSelect=$('goreIntensity');
 if(goreSelect){goreSelect.value=goreIntensity;goreSelect.addEventListener('change',()=>{goreIntensity=goreSelect.value;goreConfig=GORE_CONFIG[goreIntensity]||GORE_CONFIG.high;try{localStorage.setItem('lucidPrimalGore',goreIntensity)}catch{}})}
-const colliders=[],remotePlayers=new Map(),hands=[],boardTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
+const colliders=[],movementSurfaces=[],remotePlayers=new Map(),hands=[],boardTargets=[],triggerWasDown=[false,false],handLast=[new THREE.Vector3(),new THREE.Vector3()];
+const HAND_CONTACT_RADIUS=.34,contactBox=new THREE.Box3(),contactPoint=new THREE.Vector3(),contactDelta=new THREE.Vector3();
 const handCombatLast=[new THREE.Vector3(),new THREE.Vector3()],gripWasDown=[false,false],grabStarts=[null,null],lastPunchAt=[0,0];
 let combatHandInitialized=false;
 let velocity=new THREE.Vector3(),grounded=true,handInitialized=false,moveAccumulator=0;
@@ -135,6 +136,8 @@ function makeArena(){
  const sun=new THREE.DirectionalLight(0xfff1d2,2.3);sun.position.set(-8,18,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({color:0x496b43,roughness:1}));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=-.04;scene.add(floor);
+ // The arena floor is a real locomotion surface, not just a visual plane.
+ floor.userData.movementSurface=true;colliders.push(floor);
  // Fixed arena boundaries and chunky climbable platforms; no decorative floating geometry.
  addBox(0,2,-22,46,4,1,0x394b35);addBox(0,2,22,46,4,1,0x394b35);
  addBox(-22,2,0,1,4,44,0x394b35);addBox(22,2,0,1,4,44,0x394b35);
@@ -142,7 +145,7 @@ function makeArena(){
  addBox(0,2.0,-14,7,.8,3,0x566d48);addBox(-12,1.5,7,3,3,3,0x6a5941);
  addBox(12,1.1,8,4,2.2,4,0x6a5941);addBox(0,.35,9,6,.7,3,0x7d6544);
  [[-17,-15],[-15,14],[16,-14],[17,15],[-3,-18],[4,17]].forEach(p=>addTree(p[0],p[1],1.2));
- const board=new THREE.Mesh(new THREE.PlaneGeometry(5.2,3.3),new THREE.MeshBasicMaterial({map:makeTextTexture(['LUCID: PRIMAL','VOTING BOARD','Mode + map voting is live','Use the launcher to create/join a room','Stand on the ground. Push off surfaces to move.']),side:THREE.DoubleSide}));
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(5.2,3.3),new THREE.MeshBasicMaterial({map:makeTextTexture(['LUCID: PRIMAL','VOTING BOARD','Mode + map voting is live','Use the launcher to create/join a room','Ground and platforms are hand-push surfaces. Push down to jump.']),side:THREE.DoubleSide}));
  board.position.set(0,3.5,-7);scene.add(board);
  // Visible, fixed ground markers help players judge their height.
  addHorrorDecals();
@@ -495,47 +498,64 @@ function handleCombatInput(dt){
   gripWasDown[i]=gripping;handCombatLast[i].copy(position);
  });
 }
+function cacheMovementSurfaces(){
+ movementSurfaces.length=0;
+ for(const object of colliders){
+  object.updateWorldMatrix(true,false);
+  const bounds=new THREE.Box3().setFromObject(object);
+  if(!bounds.isEmpty())movementSurfaces.push({object,bounds});
+ }
+}
+function findMovementSurface(handPosition){
+ for(const surface of movementSurfaces){
+  const bounds=surface.bounds;
+  if(bounds.containsPoint(handPosition))return surface;
+  bounds.clampPoint(handPosition,contactPoint);
+  if(contactPoint.distanceToSquared(handPosition)<=HAND_CONTACT_RADIUS*HAND_CONTACT_RADIUS)return surface;
+ }
+ return null;
+}
 function handPushAndPhysics(dt){
- const xrFrame=renderer.xr.getFrame();const session=renderer.xr.getSession();
+ const xrFrame=renderer.xr.getFrame(),session=renderer.xr.getSession();
  if(!xrFrame||!session)return;
  if(!handInitialized){
   hands.forEach((controller,i)=>handLast[i].copy(controllerWorldPosition(controller).sub(rig.position)));
   handInitialized=true;return;
  }
- let push=new THREE.Vector3(),leftFloor=false,rightFloor=false;
+ const bodyPush=new THREE.Vector3();
+ let verticalImpulse=0;
  hands.forEach((controller,i)=>{
-  const pos=controllerWorldPosition(controller);
-  const localPos=pos.clone().sub(rig.position);
-  const delta=localPos.clone().sub(handLast[i]);
-  // The floor is a real contact surface too; the hand must be close to it.
-  // Quest controllers are held above the exact floor plane in normal play.
-  // Use a generous contact band so a natural arm swing can push from the ground.
-  let touching=pos.y<.52;
-  for(const collider of colliders){
-   const box=new THREE.Box3().setFromObject(collider).expandByScalar(.28);
-   if(box.containsPoint(pos)){touching=true;break}
+  const worldPosition=controllerWorldPosition(controller);
+  const localPosition=contactDelta.copy(worldPosition).sub(rig.position);
+  const delta=localPosition.clone().sub(handLast[i]);
+  const surface=findMovementSurface(worldPosition);
+  if(surface&&delta.lengthSq()>.00004){
+   // Push the body opposite the hand's movement while the hand overlaps a real surface.
+   // Downward floor strokes therefore launch the player upward, just like fan-game GTAG movement.
+   const impulse=delta.multiplyScalar(-1.35);
+   bodyPush.x+=impulse.x;
+   bodyPush.z+=impulse.z;
+   verticalImpulse+=impulse.y;
   }
-  if(touching){
-   if(pos.y<.58){
-    // Reverse the hand's horizontal travel to propel the body in the opposite direction.
-    push.x-=delta.x;push.z-=delta.z;
-    if(delta.y<-.025){if(i===0)leftFloor=true;else rightFloor=true}
-   }else{
-    push.addScaledVector(delta,-1);
-   }
-  }
-  handLast[i].copy(localPos);
+  handLast[i].copy(localPosition);
  });
- push.y=0; // Hand contact propels horizontally; vertical lift is reserved for an intentional two-hand floor push.
- rig.position.add(push);
- if(leftFloor&&rightFloor&&velocity.y<=0){velocity.y=4.2;grounded=false}
+ // Apply the hand impulse before gravity. A single hand can jump; two hands stack their impulses.
+ bodyPush.clampLength(0,.28);
+ rig.position.x+=bodyPush.x;
+ rig.position.z+=bodyPush.z;
+ if(verticalImpulse>.012)velocity.y=Math.min(8.5,velocity.y+verticalImpulse*20);
+ else if(verticalImpulse<-.02)velocity.y=Math.max(-12,velocity.y+verticalImpulse*8);
  velocity.y-=9.81*dt;
  rig.position.y+=velocity.y*dt;
- if(rig.position.y<0){rig.position.y=0;velocity.y=0;grounded=true}
- // Hard safety bounds prevent runaway impulses and the classic sky-floating bug.
+ if(rig.position.y<=0){
+  rig.position.y=0;
+  if(velocity.y<0)velocity.y=0;
+  grounded=true;
+ }else grounded=false;
+ // Keep the player inside the arena and below the server's validated world-height limit.
  rig.position.x=THREE.MathUtils.clamp(rig.position.x,-19.5,19.5);
  rig.position.z=THREE.MathUtils.clamp(rig.position.z,-19.5,19.5);
- rig.position.y=THREE.MathUtils.clamp(rig.position.y,0,3.5);
+ rig.position.y=THREE.MathUtils.clamp(rig.position.y,0,5.2);
 }
 function startRenderLoop(){
  renderer.setAnimationLoop((time,frame)=>{
@@ -565,7 +585,7 @@ async function startVR(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  document.body.innerHTML='';document.body.style.cssText='margin:0;overflow:hidden;background:#000';
  document.body.appendChild(renderer.domElement);
- scene.add(world);makeArena();localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});scene.add(localAvatar);syncRoomAvatars();setupControllers();
+ scene.add(world);makeArena();cacheMovementSurfaces();localAvatar=createAvatarFor(getLocalPlayerState()||{role:'player'});scene.add(localAvatar);syncRoomAvatars();setupControllers();
  // Camera height is supplied by the headset; the rig itself remains on the ground.
  camera.position.set(0,0,0);rig.position.set(0,0,0);
  try{
